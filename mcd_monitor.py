@@ -38,6 +38,7 @@ import os
 import re
 import statistics
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone, timedelta
@@ -141,9 +142,9 @@ def safe_text(value, limit=200):
     return text[:limit]
 
 
-def get_json(url, timeout=20):
+def get_json(url, timeout=20, headers=None):
     request = urllib.request.Request(
-        url, headers={"User-Agent": "MCD-SIGNAL/3.2"}
+        url, headers={"User-Agent": "MCD-SIGNAL/3.2", **(headers or {})}
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
         if not 200 <= response.status < 300:
@@ -789,7 +790,17 @@ def fetch_economic_calendar():
         "limit": "500",
     })
     try:
-        payload = get_json(f"{CALENDAR_URL}?{query}")
+        key = os.environ.get("FC_API_KEY", "").strip()
+        headers = {"X-API-Key": key} if key else None
+        try:
+            payload = get_json(f"{CALENDAR_URL}?{query}", headers=headers)
+        except urllib.error.HTTPError as exc:
+            if exc.code in (401, 403) and not key:
+                raise RuntimeError(
+                    f"HTTP {exc.code}: Finance Calendar kini perlukan API key "
+                    "(tetapkan secret FC_API_KEY)"
+                ) from None
+            raise
         if not isinstance(payload, dict) or not isinstance(payload.get("events"), list):
             raise RuntimeError("Format kalendar tidak sah")
 
