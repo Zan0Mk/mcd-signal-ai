@@ -22,7 +22,7 @@
 
 /* Requested simplified navigation: chart and risk are not user-facing tabs. */
 #pageChart,#pageRisk{display:none!important}
-.statusnav{grid-template-columns:repeat(4,minmax(0,1fr))}
+.statusnav{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(min-width:680px){.statusnav{width:min(810px,calc(100% - 24px))}}
 </style>
 </head>
@@ -39,7 +39,6 @@
   <div class="grid" style="margin-top:10px"><div class="level sl"><div class="k">STOP LOSS</div><div id="sl" class="v">—</div></div><div class="level tp"><div class="k">TAKE PROFIT</div><div id="tp1" class="v">—</div></div></div>
   <div id="warning" class="note">Sumber data akan dipaparkan di sini. Tiada auto-trading.</div>
  </section>
- <section class="card"><div class="row"><div class="section">NEWS IMPACT SIGNAL</div><span id="newsImpactBadge" class="badge amber">WAIT</span></div><div id="newsImpactMessage" class="empty-state" style="margin-top:10px">News filter menunggu kalendar ekonomi dan reaksi candle M5.</div><div class="small" id="newsImpactSource" style="margin-top:8px">Sumber: backend economic calendar + candle M5</div></section>
  <section class="card"><div class="row"><div class="section">TRADING GRID</div><span class="small">Tekan harga untuk salin</span></div><div class="tradegrid"><div class="trade-row"><div class="label">ENTRY</div><div id="gridEntry" class="price">—</div><button class="copybtn" data-copy="gridEntry" aria-label="Salin entry">▢</button></div><div class="trade-row"><div class="label">SL</div><div id="gridSL" class="price red">—</div><button class="copybtn" data-copy="gridSL" aria-label="Salin SL">▢</button></div><div class="trade-row"><div class="label">TP</div><div id="gridTP1" class="price green">—</div><button class="copybtn" data-copy="gridTP1" aria-label="Salin TP">▢</button></div></div></section>
  <section class="card"><div class="section">TRACKING SETUP · SEMUA SETUP AKTIF</div><div id="activeSetup" class="empty-state">Tiada setup aktif direkodkan.</div></section>
  <section class="card"><div class="section">HARGA LIVE & SUPPORT / RESISTANCE</div><div class="quotegrid"><div class="metric"><div class="k asktxt">ASK</div><div id="ask" class="quoteprice asktxt">—</div><div id="askVs" class="small">Jarak S/R: —</div></div><div class="metric"><div class="k bidtxt">BID</div><div id="bid" class="quoteprice bidtxt">—</div><div id="bidVs" class="small">Jarak S/R: —</div></div><div class="level sr"><div class="k">SUPPORT</div><div id="support" class="v">—</div></div><div class="level sr"><div class="k">RESISTANCE</div><div id="resistance" class="v">—</div></div></div><div id="quoteInfo" class="small" style="margin-top:9px">Menunggu quote.</div></section>
@@ -56,9 +55,6 @@
 <div id="pageRisk" class="paneltab">
  <section class="card"><div class="section">RISK CALCULATOR</div><p class="small">Anggaran lot untuk XAUUSD. Semak contract size dan nilai tick dalam spesifikasi simbol HFM MT5 sebelum guna.</p><label class="small" for="riskAmount">Risiko maksimum (USD)</label><input class="inputfield" id="riskAmount" type="number" min="0.01" step="0.01" value="7"><label class="small" for="riskEntry" style="display:block;margin-top:12px">Entry</label><input class="inputfield" id="riskEntry" type="number" step="0.01" placeholder="Harga entry"><label class="small" for="riskSL" style="display:block;margin-top:12px">Stop Loss</label><input class="inputfield" id="riskSL" type="number" step="0.01" placeholder="Harga SL"><label class="small" for="contractSize" style="display:block;margin-top:12px">Contract size (oz per 1 lot)</label><input class="inputfield" id="contractSize" type="number" min="0.01" step="1" value="100"><div class="calc-result" style="margin-top:14px"><div class="k">ANGGARAN LOT MAKSIMUM</div><div id="calcLot" class="calc-lot">—</div><div id="calcExplain" class="small">Masukkan Entry dan SL untuk kiraan.</div></div><div class="grid" style="margin-top:10px"><div class="metric"><div class="k">JARAK SL</div><div id="calcDistance" class="v">—</div></div><div class="metric"><div class="k">ANGGARAN RISIKO</div><div id="calcRiskActual" class="v red">—</div></div></div><button id="calcButton" style="width:100%;margin-top:12px">Kira saiz lot</button><div class="note">Formula anggaran: Risiko USD ÷ (jarak harga ke SL × contract size). Tidak termasuk spread, komisen, swap, slippage atau perubahan spesifikasi broker. Bukan arahan trade.</div></section>
 </div>
-<div id="pageNews" class="paneltab">
- <section class="card"><div class="section">ECONOMIC CALENDAR</div><div class="row"><span class="small">Berita USD · Impak kepada XAUUSD</span><span id="calendarStatus" class="badge amber">BELUM DISAMBUNG</span></div><div id="calendarContent" class="empty-state" style="margin-top:12px">Menunggu data economic_calendar daripada Python monitor. Event tidak akan direka jika API tidak tersedia.</div><div class="note">Masa kalendar hendaklah ditukar kepada waktu Malaysia (MYT, UTC+8) dan disertakan sumber serta masa kemas kini.</div></section>
-</div>
 <div id="pageMore" class="paneltab">
  <section class="card hidden" id="settingsPanel">
  <div class="row"><div class="section">TETAPAN DASHBOARD</div><button id="closeSettings" class="iconbtn">×</button></div>
@@ -72,7 +68,7 @@
  
 </div>
 <section class="card"><button id="refresh" style="width:100%">Refresh snapshot</button><p id="lastCheck" class="small">Belum disemak.</p></section>
-<nav class="statusnav" aria-label="Navigasi utama"><button data-page="Signal" class="active"><span class="navicon">◉</span>SIGNAL</button><button data-page="Stats"><span class="navicon">▤</span>STATS</button><button data-page="News"><span class="navicon">▣</span>NEWS</button><button data-page="More"><span class="navicon">☰</span>MORE</button></nav>
+<nav class="statusnav" aria-label="Navigasi utama"><button data-page="Signal" class="active"><span class="navicon">◉</span>SIGNAL</button><button data-page="Stats"><span class="navicon">▤</span>STATS</button><button data-page="More"><span class="navicon">☰</span>MORE</button></nav>
 <footer class="foot">MCD SIGNAL · XAUUSD M5 · Satu SL + satu TP · Analisis sahaja, tiada pesanan broker dihantar. Sumber quote mungkin berbeza daripada feed rasmi broker HFM XAUUSDc.</footer>
 </main>
 <script>
@@ -103,7 +99,7 @@ function save(){const s={refreshRate:$('refreshRate').value,browserNotify:$('bro
 async function permission(){if(!('Notification'in window)){set('notifyStatus','Browser tidak menyokong Notification API.');return}try{const p=await Notification.requestPermission();set('notifyStatus','Kebenaran notifikasi: '+p);if(p==='granted'){$('browserNotify').checked=true;save()}}catch(e){set('notifyStatus','Tidak dapat meminta kebenaran: '+e.message)}}
 function browserSignal(d){const key=`${d.signal}-${d.last_candle_utc||d.updated_utc}`;if(!lastBrowserKey){lastBrowserKey=key;return}if(!settings().browserNotify||!('Notification'in window)||Notification.permission!=='granted')return;if(key===lastBrowserKey)return;lastBrowserKey=key;showBrowserNotification('MCD SIGNAL - '+d.signal,`Entry ${fmt(d.entry)} | SL ${fmt(d.sl)} | TP ${fmt(d.tp1)}`)}
 async function showBrowserNotification(title,body){try{if('serviceWorker'in navigator){const reg=await navigator.serviceWorker.ready;await reg.showNotification(title,{body,icon:'icon-192.png',badge:'icon-192.png',tag:'mcd-signal'});return}}catch(e){}try{new Notification(title,{body})}catch(e){}}
-function showTab(which){const map={signal:'Signal',market:'Chart',Signal:'Signal',Chart:'Chart',Stats:'Stats',Risk:'Risk',News:'News',More:'More'};const page=map[which]||'Signal';document.querySelectorAll('.paneltab').forEach(e=>e.classList.remove('active'));const target=$('page'+page);if(target)target.classList.add('active');document.querySelectorAll('.statusnav button[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));if(page==='More')$('settingsPanel').classList.add('hidden');}
+function showTab(which){const map={signal:'Signal',market:'Chart',Signal:'Signal',Chart:'Chart',Stats:'Stats',Risk:'Risk',News:'Signal',More:'More'};const page=map[which]||'Signal';document.querySelectorAll('.paneltab').forEach(e=>e.classList.remove('active'));const target=$('page'+page);if(target)target.classList.add('active');document.querySelectorAll('.statusnav button[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));if(page==='More')$('settingsPanel').classList.add('hidden');}
 function updateStats(d){
  const p=d.performance||{};
  const history=Array.isArray(d.signal_history)?d.signal_history:[];
@@ -138,56 +134,6 @@ function updateStats(d){
   return `<div class="tech"><span><b class="${cls}">${esc(x.side||'—')} · ${label}</b><br><small>${esc(stamp)}</small></span><span style="text-align:right"><b class="${cls}">${money}</b><br><small>Entry ${fmt(x.entry)}</small></span></div>`}).join(''):'Belum ada keputusan TP/SL.';}
 }
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function calendarDate(raw){
-  const value=String(raw||'').trim();
-  if(!value)return {date:'Masa belum tersedia',time:'Semak sumber'};
-  let d;
-  // Explicit UTC/offset timestamps are converted to Malaysia time.
-  if(/(Z|[+-]\d{2}:?\d{2})$/i.test(value)) d=new Date(value);
-  else {
-    // Finance Calendar is requested with tz=Asia/Kuala_Lumpur; if it returns
-    // a naive local datetime, interpret it as MYT rather than device local time.
-    const normalized=value.includes('T')?value:value.replace(' ','T');
-    d=new Date(normalized+'+08:00');
-  }
-  if(Number.isNaN(d.getTime()))return {date:esc(value),time:'Masa MYT tidak dapat disahkan'};
-  return {
-    date:d.toLocaleDateString('ms-MY',{timeZone:'Asia/Kuala_Lumpur',day:'2-digit',month:'short',year:'numeric'}),
-    time:d.toLocaleTimeString('ms-MY',{timeZone:'Asia/Kuala_Lumpur',hour:'2-digit',minute:'2-digit',hour12:false})+' MYT'
-  };
-}
-function renderNewsImpact(news){
- const messageEl=$('newsImpactMessage');
- if(!messageEl)return;
- if(!news||typeof news!=='object'){
-  badge('newsImpactBadge','WAIT','amber');
-  messageEl.textContent='News filter belum dibekalkan oleh monitor. Signal perlu disemak berhati-hati.';
-  set('newsImpactSource','Sumber: data news impact belum tersedia');
-  return;
- }
- const status=String(news.status||'WAIT').toUpperCase();
- const color=status==='BUY BIAS'?'green':status==='SELL BIAS'?'red':status==='NORMAL'?'blue':'amber';
- badge('newsImpactBadge',status,color);
- messageEl.textContent=String(news.message||'News impact belum dapat ditentukan.');
- set('newsImpactSource','Sumber: '+String(news.source||'Finance Calendar API')+(news.event?' · Acara: '+news.event:''));
-}
-function renderCalendar(cal){
-  const box=$('calendarContent'); if(!box)return;
-  if(!cal||!Array.isArray(cal.events)) {badge('calendarStatus','TIADA DATA','amber');box.textContent='Kalendar belum dibekalkan oleh monitor.';return;}
-  const status=String(cal.status||'UNKNOWN').toUpperCase();
-  badge('calendarStatus',status+(cal.from_cache?' · CACHE':''),status==='FRESH'?'green':status==='CONFIG_REQUIRED'?'amber':'red');
-  if(!cal.events.length){const source=cal.url?`<a href="${esc(cal.url)}" target="_blank" rel="noopener noreferrer">${esc(cal.source||'Sumber kalendar')}</a>`:esc(cal.source||'Backend economic calendar');box.innerHTML=esc(cal.message||'Tiada acara USD berkaitan XAUUSD untuk tempoh ini.')+`<div class="calendar-source small">Sumber: ${source} · Dikemas kini: ${esc(cal.updated_utc||'—')}</div>`;return;}
-  const events=cal.events.slice(0,30).map(ev=>{
-    const when=calendarDate(ev.date||ev.release_at_utc||ev.time_utc);
-    const imp=Number(ev.importance)||0, impact=imp>=3?'TINGGI':imp===2?'SEDERHANA':'RENDAH';
-    const cls=imp>=3?'red':imp===2?'amber':'muted';
-    const actual=ev.actual==null||ev.actual===''?'—':ev.actual;
-    const forecast=ev.forecast==null||ev.forecast===''?'—':ev.forecast;
-    const previous=ev.previous==null||ev.previous===''?'—':ev.previous;
-    return `<article class="calendar-item"><div class="calendar-main"><div class="calendar-when">${when.date} · ${when.time}</div><div class="calendar-title">${esc(ev.event||ev.title||'Economic event')}</div><div class="calendar-values">${esc(ev.currency||'USD')} &nbsp;·&nbsp; Actual: ${esc(actual)}<br>Forecast: ${esc(forecast)} &nbsp;·&nbsp; Previous: ${esc(previous)}</div></div><span class="badge ${cls} calendar-impact">${impact}</span></article>`;
-  }).join('');
-  const sourceUrl=cal.attribution_url||cal.url;const source=sourceUrl?`<a href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(cal.source||'Sumber kalendar')}</a>`:esc(cal.source||'Backend economic calendar');box.innerHTML=events+`<div class="calendar-source small">Sumber: ${source} · Dikemas kini: ${esc(cal.updated_utc||'—')} · ${esc(cal.timezone_note||'Masa acara dipaparkan dalam MYT jika zon waktu sumber diketahui.')}</div>`;
-}
 async function refreshLiveQuote(){
  // Best-effort browser quote. If CORS/provider policy blocks it, retain the monitor snapshot.
  try{
@@ -234,7 +180,7 @@ async function load(){
  const b=$('refresh');b.disabled=true;b.textContent='Menyemak…';
  try{
   const r=await fetch('./signal_status.json?ts='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);
-  const d=await r.json(),u=d.updated_utc?new Date(d.updated_utc):null,a=u?Date.now()-u.getTime():Infinity,fresh=d.data_status==='FRESH'&&Number.isFinite(a)&&a>=-60000&&a<=900000;renderCalendar(d.economic_calendar);renderNewsImpact(d.news_impact);
+  const d=await r.json(),u=d.updated_utc?new Date(d.updated_utc):null,a=u?Date.now()-u.getTime():Infinity,fresh=d.data_status==='FRESH'&&Number.isFinite(a)&&a>=-60000&&a<=900000;
   const tr=d.trend||{};for(const [i,k] of [['d1','d1'],['h4','h4'],['h1','h1'],['m30','m30'],['m15','m15']])trend(i,tr[k]);
   renderIndicators(d.indicators||{});
   const num=v=>(v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v)))?Number(v):NaN;const bid=num(d.quote_bid),ask=num(d.quote_ask),mid=num(d.quote_mid),spread=num(d.quote_spread),support=num(d.support),resistance=num(d.resistance);
@@ -255,7 +201,7 @@ async function load(){
   const activeList=Array.isArray(d.active_setups)?d.active_setups:(Array.isArray(d.active_setup)?d.active_setup:(d.active_setup&&d.active_setup.status==='ACTIVE'?[d.active_setup]:[]));
   const activeHtml=activeList.length?activeList.map((x,i)=>`<div class="tech"><span><b>${i+1}. ${esc(x.side||'—')} · ${esc(x.status||'—')}</b><br><small>ID: ${esc(x.id||'—')}</small><br><small>${esc(expiryText(x))}</small></span><span style="text-align:right">Entry ${fmt(x.entry)}<br>SL ${fmt(x.sl)} · TP ${fmt(x.tp1)}</span></div>`).join(''):'Tiada setup aktif direkodkan.';
   $('activeSetup').innerHTML=activeHtml;
-  set('lastCheck','Semakan: '+new Date().toLocaleTimeString('ms-MY'));badge('systemData',fresh?'FRESH':'STALE',fresh?'green':'amber');set('systemSource',d.data_source||d.quote_source||d.ohlc_source||'—');set('systemUpdated',d.updated_utc||'—');updateStats(d);
+  set('lastCheck','Semakan: '+new Date().toLocaleTimeString('ms-MY'));const closed=!fresh&&/Pasaran bukan OPEN/i.test(String(d.reason||''));badge('systemData',fresh?'FRESH':closed?'PASARAN TUTUP':'STALE',fresh?'green':'amber');set('systemSource',d.data_source||d.quote_source||d.ohlc_source||'—');set('systemUpdated',d.updated_utc||'—');updateStats(d);
  }catch(e){clearSignal('Tidak dapat membaca signal_status.json: '+e.message);score(0,'WAIT');set('warning','Semak signal_status.json dan GitHub Pages.');badge('systemData','ERROR','red');set('systemSource','Tidak dapat membaca JSON');set('systemUpdated','—');set('marketNote','Gagal memuatkan data pasaran: '+e.message)}
  finally{b.disabled=false;b.textContent='Semak sekarang'}
 }
