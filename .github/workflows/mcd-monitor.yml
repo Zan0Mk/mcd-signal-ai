@@ -1,8 +1,13 @@
 name: MCD Signal Monitor
 
-# Runs every 5 minutes. GitHub does not guarantee the timing (delays of 5-30
-# minutes and skipped runs happen), which is why the monitor replays closed M5
-# candles instead of trusting one sampled quote per run.
+# One run keeps the monitor going for ~55 minutes (a monitor pass every 6
+# minutes, see .github/scripts/monitor_loop.sh) and then starts the next run
+# itself. GitHub's own schedule is unreliable (runs late or skipped for hours),
+# so it is kept only as a backup that restarts the chain if it ever stops.
+# Concurrency allows one running + one queued run, so the chain never doubles.
+#
+# To stop the monitor completely: Actions -> MCD Signal Monitor -> ... ->
+# Disable workflow.
 # Tests and syntax checks live in ci.yml and run on push / pull request only.
 
 on:
@@ -12,6 +17,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: mcd-signal-monitor
@@ -21,7 +27,7 @@ jobs:
   monitor:
     name: MCD V3.2 Monitor
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 70
 
     steps:
       - name: Checkout main
@@ -35,32 +41,23 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run MCD monitor
+      - name: Run MCD monitor loop
         env:
           TWELVE_DATA_API_KEY: ${{ secrets.TWELVE_DATA_API_KEY }}
           TWELVE_DATA_SYMBOL: XAU/USD
           FC_API_KEY: ${{ secrets.FC_API_KEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           NTFY_SERVER: https://ntfy.sh
-          # Queue notifications only; they are sent after the state is pushed.
+          # Queue notifications only; they are sent after the state is pushed
+          # (monitor_loop.sh runs validate_status.py, then mcd_monitor.py --flush).
           MCD_DEFER_NOTIFY: "1"
+          MCD_LOOP_INTERVAL_SEC: "360"
+          MCD_LOOP_DURATION_SEC: "3300"
           PYTHONUNBUFFERED: "1"
-        run: python mcd_monitor.py
+        run: bash .github/scripts/monitor_loop.sh
 
-      - name: Validate signal JSON
-        run: python validate_status.py signal_status.json
-
-      - name: Commit generated data
-        run: |
-          bash .github/scripts/commit_data.sh "chore: update MCD V3.2 monitor data"
-
-      - name: Send queued notifications
+      - name: Start the next monitor run
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
         env:
-          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-          NTFY_SERVER: https://ntfy.sh
-          PYTHONUNBUFFERED: "1"
-        run: python mcd_monitor.py --flush
-
-      - name: Commit notification queue
-        run: |
-          bash .github/scripts/commit_data.sh "chore: update MCD notification queue"
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run mcd-monitor.yml --ref main
