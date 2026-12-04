@@ -1287,22 +1287,39 @@ class WorkflowFileTests(unittest.TestCase):
     def test_monitor_workflow(self):
         wf = self.load("mcd-monitor.yml")
         triggers = wf.get("on") or wf.get(True)
-        self.assertEqual(triggers["schedule"][0]["cron"], "*/5 * * * *")
+        self.assertEqual(triggers["schedule"][0]["cron"], "*/5 * * * *")   # backup only
         self.assertIn("workflow_dispatch", triggers)
-        self.assertEqual(wf["permissions"], {"contents": "write"})
+        self.assertEqual(wf["permissions"], {"contents": "write", "actions": "write"})
         self.assertFalse(wf["concurrency"]["cancel-in-progress"])
-        steps = wf["jobs"]["monitor"]["steps"]
+        job = wf["jobs"]["monitor"]
+        steps = job["steps"]
         checkout = next(s for s in steps if str(s.get("uses", "")).startswith("actions/checkout"))
         self.assertEqual(checkout["with"]["fetch-depth"], 1)
-        run_step = next(s for s in steps if s.get("run") == "python mcd_monitor.py")
-        self.assertEqual(run_step["env"]["MCD_DEFER_NOTIFY"], "1")
+        loop_step = next(s for s in steps if s.get("run") == "bash .github/scripts/monitor_loop.sh")
+        env = loop_step["env"]
+        self.assertEqual(env["MCD_DEFER_NOTIFY"], "1")
+        interval, duration = int(env["MCD_LOOP_INTERVAL_SEC"]), int(env["MCD_LOOP_DURATION_SEC"])
+        self.assertGreaterEqual(interval, 360)              # <= 10 Pages builds per hour
+        self.assertLess(duration + 5 * 60, job["timeout-minutes"] * 60)
+        for secret in ("TWELVE_DATA_API_KEY", "NTFY_TOPIC", "FC_API_KEY"):
+            self.assertIn("secrets." + secret, str(env[secret]))
+        chain = next(s for s in steps if "gh workflow run" in str(s.get("run", "")))
+        self.assertIn("mcd-monitor.yml", chain["run"])
+        self.assertIn("!cancelled()", str(chain["if"]))       # a manual cancel stops the chain
         text = " ".join(str(s.get("run", "")) for s in steps)
-        self.assertIn("validate_status.py", text)
-        self.assertIn("--flush", text)
         self.assertNotIn("git add -A", text)
         self.assertNotIn("unittest", text)                       # tests moved to ci.yml
-        for secret in ("TWELVE_DATA_API_KEY", "NTFY_TOPIC"):
-            self.assertIn("secrets." + secret, str(run_step["env"][secret]))
+
+    def test_monitor_loop_script(self):
+        text = (ROOT / ".github" / "scripts" / "monitor_loop.sh").read_text(encoding="utf-8")
+        for needle in ("python mcd_monitor.py", "validate_status.py signal_status.json",
+                       "commit_data.sh", "--flush", "git reset -q --hard"):
+            self.assertIn(needle, text)
+        self.assertNotIn("git add -A", text)
+        if shutil.which("bash"):
+            done = subprocess.run(["bash", "-n", str(ROOT / ".github" / "scripts" / "monitor_loop.sh")],
+                                  capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
 
     def test_ci_workflow(self):
         wf = self.load("ci.yml")
