@@ -6,8 +6,8 @@
   "last_event_time": null,
   "last_status": "DATA_VALID",
   "last_error": null,
-  "last_candle_t": 1796148000,
-  "last_run_utc": "2026-12-01T18:05:37.603634+00:00",
+  "last_candle_t": 1796383500,
+  "last_run_utc": "2026-12-04T11:32:57.543643+00:00",
   "active_setups": [],
   "signal_history": [
     {
@@ -30,7 +30,8 @@
       "exit_reason": "TP_HIT",
       "exit_price": 3898.826,
       "exit_price_type": "ASK",
-      "exit_quote_utc": "2026-10-30T16:07:07+00:00"
+      "exit_quote_utc": "2026-10-30T16:07:07+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "BUY-1792588500",
@@ -45,7 +46,8 @@
       "strategy": "Engulfing",
       "score": 6,
       "closed_utc": "2026-10-21T18:59:43.001321+00:00",
-      "last_event_notified": "SL_HIT"
+      "last_event_notified": "SL_HIT",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "SELL-1792638600",
@@ -114,7 +116,8 @@
       "exit_price": 3901.402,
       "exit_price_type": "BID",
       "closed_utc": "2026-11-02T09:43:11.962189+00:00",
-      "exit_quote_utc": "2026-11-02T09:43:10+00:00"
+      "exit_quote_utc": "2026-11-02T09:43:10+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "SELL-1792995300",
@@ -132,7 +135,8 @@
       "exit_reason": "TP_HIT",
       "exit_price": 3901.57,
       "exit_price_type": "ASK",
-      "exit_quote_utc": "2026-11-02T09:43:10+00:00"
+      "exit_quote_utc": "2026-11-02T09:43:10+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "BUY-1793001600",
@@ -149,7 +153,8 @@
       "exit_price": 3901.402,
       "exit_price_type": "BID",
       "closed_utc": "2026-11-02T09:43:11.962206+00:00",
-      "exit_quote_utc": "2026-11-02T09:43:10+00:00"
+      "exit_quote_utc": "2026-11-02T09:43:10+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "SELL-1793004000",
@@ -167,7 +172,8 @@
       "exit_reason": "TP_HIT",
       "exit_price": 3901.57,
       "exit_price_type": "ASK",
-      "exit_quote_utc": "2026-11-02T09:43:10+00:00"
+      "exit_quote_utc": "2026-11-02T09:43:10+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "SELL-1793011500",
@@ -184,7 +190,8 @@
       "exit_price": 3901.57,
       "exit_price_type": "ASK",
       "closed_utc": "2026-11-02T09:43:11.962211+00:00",
-      "exit_quote_utc": "2026-11-02T09:43:10+00:00"
+      "exit_quote_utc": "2026-11-02T09:43:10+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "BUY-1793013600",
@@ -215,7 +222,8 @@
       "exit_reason": "SL_HIT",
       "exit_price": 3901.402,
       "exit_price_type": "BID",
-      "exit_quote_utc": "2026-11-02T09:43:10+00:00"
+      "exit_quote_utc": "2026-11-02T09:43:10+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "BUY-1793055000",
@@ -232,7 +240,8 @@
       "exit_price": 3901.402,
       "exit_price_type": "BID",
       "closed_utc": "2026-11-02T09:43:11.962214+00:00",
-      "exit_quote_utc": "2026-11-02T09:43:10+00:00"
+      "exit_quote_utc": "2026-11-02T09:43:10+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "BUY-1793056500",
@@ -263,7 +272,8 @@
       "exit_reason": "SL_HIT",
       "exit_price": 3901.402,
       "exit_price_type": "BID",
-      "exit_quote_utc": "2026-11-02T09:43:10+00:00"
+      "exit_quote_utc": "2026-11-02T09:43:10+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "SELL-1793074800",
@@ -294,7 +304,8 @@
       "exit_reason": "SL_HIT",
       "exit_price": 3901.402,
       "exit_price_type": "BID",
-      "exit_quote_utc": "2026-11-02T09:43:10+00:00"
+      "exit_quote_utc": "2026-11-02T09:43:10+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "BUY-1793088600",
@@ -312,7 +323,8 @@
       "exit_reason": "SL_HIT",
       "exit_price": 3901.402,
       "exit_price_type": "BID",
-      "exit_quote_utc": "2026-11-02T09:43:10+00:00"
+      "exit_quote_utc": "2026-11-02T09:43:10+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "SELL-1793093400",
@@ -342,7 +354,8 @@
       "exit_price": 3901.57,
       "exit_price_type": "ASK",
       "closed_utc": "2026-11-02T09:43:11.962220+00:00",
-      "exit_quote_utc": "2026-11-02T09:43:10+00:00"
+      "exit_quote_utc": "2026-11-02T09:43:10+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "SELL-1793158500",
@@ -385,7 +398,8 @@
       "exit_price": 3901.57,
       "exit_price_type": "ASK",
       "closed_utc": "2026-11-02T09:43:11.962221+00:00",
-      "exit_quote_utc": "2026-11-02T09:43:10+00:00"
+      "exit_quote_utc": "2026-11-02T09:43:10+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "BUY-1793185800",
@@ -424,7 +438,8 @@
       "strategy": "SnR Rejection",
       "score": 6,
       "closed_utc": "2026-10-29T16:29:34.092090+00:00",
-      "last_event_notified": "TP_HIT"
+      "last_event_notified": "TP_HIT",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "SELL-1793302200",
@@ -546,7 +561,8 @@
       "exit_price": 3952.573,
       "exit_reason": "SL_HIT",
       "exit_price_type": "ASK",
-      "exit_quote_utc": "2026-11-03T00:43:07+00:00"
+      "exit_quote_utc": "2026-11-03T00:43:07+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "MCD-SELL-1793675700",
@@ -618,7 +634,8 @@
       "exit_price": 3922.165,
       "exit_reason": "TP_HIT",
       "exit_price_type": "ASK",
-      "exit_quote_utc": "2026-11-03T20:28:06+00:00"
+      "exit_quote_utc": "2026-11-03T20:28:06+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "MCD-SELL-1793731800",
@@ -690,7 +707,8 @@
       "exit_price": 4078.943,
       "exit_reason": "TP_HIT",
       "exit_price_type": "BID",
-      "exit_quote_utc": "2026-11-05T00:24:26+00:00"
+      "exit_quote_utc": "2026-11-05T00:24:26+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "MCD-BUY-1793946000",
@@ -738,7 +756,8 @@
       "exit_price": 4111.604,
       "exit_reason": "TP_HIT",
       "exit_price_type": "BID",
-      "exit_quote_utc": "2026-11-09T01:40:17+00:00"
+      "exit_quote_utc": "2026-11-09T01:40:17+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "MCD-BUY-1793983500",
@@ -762,7 +781,8 @@
       "exit_price": 4111.604,
       "exit_reason": "TP_HIT",
       "exit_price_type": "BID",
-      "exit_quote_utc": "2026-11-09T01:40:17+00:00"
+      "exit_quote_utc": "2026-11-09T01:40:17+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "MCD-BUY-1794217800",
@@ -810,7 +830,8 @@
       "exit_price": 4094.469,
       "exit_reason": "TP_HIT",
       "exit_price_type": "ASK",
-      "exit_quote_utc": "2026-11-10T09:18:37+00:00"
+      "exit_quote_utc": "2026-11-10T09:18:37+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "MCD-SELL-1794298800",
@@ -858,7 +879,8 @@
       "exit_price": 4040.591,
       "exit_reason": "TP_HIT",
       "exit_price_type": "BID",
-      "exit_quote_utc": "2026-11-11T00:13:11+00:00"
+      "exit_quote_utc": "2026-11-11T00:13:11+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "MCD-SELL-1794359400",
@@ -906,7 +928,8 @@
       "exit_price": 4035.108,
       "exit_reason": "TP_HIT",
       "exit_price_type": "ASK",
-      "exit_quote_utc": "2026-11-11T13:50:19+00:00"
+      "exit_quote_utc": "2026-11-11T13:50:19+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "MCD-SELL-1794400200",
@@ -1098,7 +1121,8 @@
       "exit_price": 3871.667,
       "exit_reason": "SL_HIT",
       "exit_price_type": "BID",
-      "exit_quote_utc": "2026-11-16T03:45:27+00:00"
+      "exit_quote_utc": "2026-11-16T03:45:27+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "MCD-BUY-1794592200",
@@ -1146,7 +1170,8 @@
       "exit_price": 3880.466,
       "exit_reason": "SL_HIT",
       "exit_price_type": "ASK",
-      "exit_quote_utc": "2026-11-15T23:29:30+00:00"
+      "exit_quote_utc": "2026-11-15T23:29:30+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "MCD-BUY-1795053300",
@@ -1170,7 +1195,8 @@
       "exit_price": 3729.061,
       "exit_reason": "SL_HIT",
       "exit_price_type": "BID",
-      "exit_quote_utc": "2026-11-19T10:09:49+00:00"
+      "exit_quote_utc": "2026-11-19T10:09:49+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "MCD-BUY-1795411500",
@@ -1194,7 +1220,8 @@
       "exit_price": 3671.107,
       "exit_reason": "TP_HIT",
       "exit_price_type": "BID",
-      "exit_quote_utc": "2026-11-23T16:24:52+00:00"
+      "exit_quote_utc": "2026-11-23T16:24:52+00:00",
+      "quality_flag": "LEGACY_STALE"
     },
     {
       "id": "MCD-SELL-1795714200",
@@ -1218,8 +1245,33 @@
       "exit_price": 3679.757,
       "exit_reason": "SL_HIT",
       "exit_price_type": "ASK",
-      "exit_quote_utc": "2026-11-27T09:38:40+00:00"
+      "exit_quote_utc": "2026-11-27T09:38:40+00:00",
+      "quality_flag": "LEGACY_STALE"
     }
   ],
-  "last_setup_key": "SELL-1793352900"
+  "last_setup_key": "SELL-1793352900",
+  "notify_queue": [],
+  "notified_keys": [],
+  "trend_cache": {
+    "d1": {
+      "trend": "BEARISH",
+      "fetched_epoch": 1796383977
+    },
+    "h4": {
+      "trend": "BULLISH",
+      "fetched_epoch": 1796383977
+    },
+    "h1": {
+      "trend": "BULLISH",
+      "fetched_epoch": 1796383977
+    },
+    "m30": {
+      "trend": "BEARISH",
+      "fetched_epoch": 1796383977
+    },
+    "m15": {
+      "trend": "BEARISH",
+      "fetched_epoch": 1796383977
+    }
+  }
 }
