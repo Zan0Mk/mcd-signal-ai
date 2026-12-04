@@ -34,7 +34,7 @@ jobs:
           for f in mcd_monitor.py validate_status.py index.html sw.js \
                    manifest.webmanifest icon.svg icon-192.png icon-512.png \
                    icon-maskable-512.png .gitignore \
-                   .github/scripts/commit_data.sh; do
+                   .github/scripts/commit_data.sh .github/scripts/monitor_loop.sh; do
             test -f "$f" || { echo "missing $f"; exit 1; }
           done
 
@@ -42,7 +42,9 @@ jobs:
         run: python -m py_compile mcd_monitor.py validate_status.py
 
       - name: Shell syntax check
-        run: bash -n .github/scripts/commit_data.sh
+        run: |
+          bash -n .github/scripts/commit_data.sh
+          bash -n .github/scripts/monitor_loop.sh
 
       - name: Run unit tests
         run: python -m unittest discover -s . -p 'test_*.py' -v
