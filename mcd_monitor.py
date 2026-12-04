@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-MCD SIGNAL V3.1 - XAUUSD M5
+MCD SIGNAL V3.2 - XAUUSD M5
 Manual execution only. No broker orders are sent.
 
 Data:
@@ -8,20 +8,38 @@ Data:
 - Live sampled quote: Biquote
 - Economic calendar: Finance Calendar API
 
+What changed in V3.2 (see README.md):
+- TP/SL are decided on closed M5 candle high/low (not on one sampled quote),
+  gaps are priced realistically, and every setup EXPIRES after
+  SETUP_MAX_AGE_MIN minutes so a result always belongs to the setup's own life.
+- Real higher-timeframe gate (H1 and M15 may not oppose the signal).
+- Score 0-10 is built from non-overlapping factors (the mandatory conditions
+  no longer hand out free points, so MIN_SCORE now filters).
+- Entry is re-based to the executable quote (ask for BUY, bid for SELL); the
+  drift limit is 0.30 ATR, with a spread gate and an active-setup limit.
+- Higher-timeframe trends and the economic calendar are cached, so the free
+  Twelve Data quota (800 credits/day) is no longer exceeded.
+- Notifications go through a persisted queue (new setup AND TP/SL/EXPIRED).
+- Performance reports expectancy in R, a confidence interval and breakdowns;
+  legacy rows that were settled long after their own lifetime are excluded.
+
 Important:
-- Calendar failure does NOT block signal generation.
-- A successfully loaded calendar can block new entries within ±30 minutes.
-- Existing active setups continue to be monitored.
-- TP/SL outcomes are based on sampled Biquote prices, not broker fills.
+- Calendar failure does NOT block signal generation (a cached calendar is used
+  while it is still usable).
+- A successfully loaded calendar can block new entries within +-30 minutes.
+- Existing active setups are monitored even when the signal engine cannot run.
+- Results are modelled on Twelve Data candles and Biquote quotes, not on
+  broker fills; spread/slippage at the broker will differ.
 """
 
 import json
 import math
 import os
+import re
 import statistics
+import sys
 import urllib.parse
 import urllib.request
-import uuid
 from datetime import datetime, timezone, timedelta
 
 BASE = "https://biquote.io/api"
@@ -34,21 +52,56 @@ TD_SYMBOL = os.getenv("TWELVE_DATA_SYMBOL", "XAU/USD").strip()
 TD_KEY = os.getenv("TWELVE_DATA_API_KEY", "").strip()
 NTFY_TOPIC = os.getenv("NTFY_TOPIC", "").strip()
 NTFY_SERVER = os.getenv("NTFY_SERVER", "https://ntfy.sh").rstrip("/")
+# "1" = only queue notifications; a later `--flush` step sends them after the
+# state has been pushed (the GitHub workflow does this).
+DEFER_NOTIFY = os.getenv("MCD_DEFER_NOTIFY", "").strip() == "1"
 
 STATE_FILE = ".mcd_signal_state.json"
 STATUS_FILE = "signal_status.json"
 
+VERSION = "V3.2-MULTI-SETUP"
+SCORE_VERSION = 2
+
+# ---- signal rules ---------------------------------------------------------
 MIN_BARS = 100
 MAX_CANDLE_AGE = 900
 MAX_QUOTE_AGE = 300
-MAX_ENTRY_DRIFT_ATR = 1.2
-MIN_SCORE = 6
+MAX_ENTRY_DRIFT_ATR = 0.30      # was 1.2 (SL is only 1.5 ATR away)
+MAX_SPREAD_RISK_FRAC = 0.15     # spread may not exceed 15% of the stop distance
+MIN_SCORE = 6                   # now meaningful: score is not padded any more
 MIN_VOTES = 3
 TP_R = 1.5
+STRONG_BODY_ATR = 0.50
+STRONG_CLOSE_FRAC = 0.70        # close in the top/bottom 30% of the candle range
+SESSION_ANCHOR_UTC_HOUR = 22    # gold's trading day starts ~22:00 UTC
+SESSION_MIN_BARS = 12
+
+# ---- setup lifecycle ------------------------------------------------------
+SETUP_MAX_AGE_MIN = 180         # an M5 setup that has not resolved in 3 h expires
+MAX_ACTIVE_SETUPS = 2           # at most one per side, two in total
 MAX_HISTORY = 1000
+PUBLIC_HISTORY_ROWS = 60
+LEGACY_FLAG = "LEGACY_STALE"
+
+# ---- news / cache ---------------------------------------------------------
 NEWS_LOCK_MINUTES = 30
+CALENDAR_REFRESH_MIN = 60
+CALENDAR_MAX_STALE_HOURS = 72
+# seconds a cached higher-timeframe trend stays valid (a little under one bar)
+TREND_TTL = {"15m": 840, "30m": 1740, "1h": 3540, "4h": 3540, "1d": 10740}
+TREND_INTERVALS = (
+    ("d1", "1d"), ("h4", "4h"), ("h1", "1h"), ("m30", "30m"), ("m15", "15m"),
+)
+
+NOTIFY_MAX_TRIES = 5
+MAX_NOTIFIED_KEYS = 300
+
 SETUP_ID_PREFIX = "MCD"
 MYT = timezone(timedelta(hours=8))
+
+
+class StateCorruptError(RuntimeError):
+    """The saved state exists but cannot be read; never overwrite it blindly."""
 
 
 # ============================================================
@@ -63,6 +116,10 @@ def iso(value):
     return value.astimezone(timezone.utc).isoformat()
 
 
+def iso_epoch(epoch):
+    return iso(datetime.fromtimestamp(epoch, timezone.utc))
+
+
 def finite(value):
     return (
         isinstance(value, (int, float))
@@ -75,9 +132,18 @@ def fmt(value):
     return f"{value:.2f}" if finite(value) else "N/A"
 
 
+def safe_text(value, limit=200):
+    """Text that is safe to publish: no API key, no huge messages."""
+    text = str(value)
+    if TD_KEY:
+        text = text.replace(TD_KEY, "***")
+    text = re.sub(r"(?i)(apikey|api_key|token)=[^&\s]+", r"\1=***", text)
+    return text[:limit]
+
+
 def get_json(url, timeout=20):
     request = urllib.request.Request(
-        url, headers={"User-Agent": "MCD-SIGNAL/3.1"}
+        url, headers={"User-Agent": "MCD-SIGNAL/3.2"}
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
         if not 200 <= response.status < 300:
@@ -85,22 +151,53 @@ def get_json(url, timeout=20):
         return json.loads(response.read().decode("utf-8"))
 
 
-def write_json(path, data):
+def write_json(path, data, compact=False):
     temp_path = path + ".tmp"
     with open(temp_path, "w", encoding="utf-8") as handle:
-        json.dump(data, handle, indent=2, ensure_ascii=False, allow_nan=False)
+        if compact:
+            json.dump(data, handle, separators=(",", ":"),
+                      ensure_ascii=False, allow_nan=False)
+        else:
+            json.dump(data, handle, indent=2, ensure_ascii=False,
+                      allow_nan=False)
     os.replace(temp_path, path)
 
 
 def read_state():
+    """Missing file -> empty state. Unreadable file -> StateCorruptError.
+
+    The old behaviour (silently starting from {}) would have erased the whole
+    signal history on the next write.
+    """
     try:
         with open(STATE_FILE, encoding="utf-8") as handle:
             value = json.load(handle)
-        if not isinstance(value, dict):
-            return {}
-        return value
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return {}
+    except (OSError, ValueError) as exc:
+        raise StateCorruptError(
+            f"{STATE_FILE} tidak boleh dibaca ({safe_text(exc)}). "
+            "Dihentikan supaya sejarah tidak ditimpa; baiki atau pulihkan fail."
+        ) from exc
+    return value if isinstance(value, dict) else {}
+
+
+def _fingerprint(state):
+    clean = {k: v for k, v in state.items() if k != "last_run_utc"}
+    return json.dumps(clean, sort_keys=True, default=str)
+
+
+def write_state_if_changed(state):
+    """Write the state only when something other than the run time changed."""
+    try:
+        with open(STATE_FILE, encoding="utf-8") as handle:
+            disk = json.load(handle)
+        if isinstance(disk, dict) and _fingerprint(disk) == _fingerprint(state):
+            return False
+    except (OSError, ValueError):
+        pass
+    write_json(STATE_FILE, state)
+    return True
 
 
 def parse_datetime(value, naive_tz=timezone.utc):
@@ -174,9 +271,9 @@ def get_bars(interval="5m", limit=1000):
     })
     payload = get_json(f"{TD_BASE}/time_series?{query}")
     if not isinstance(payload, dict) or payload.get("status") == "error":
-        raise RuntimeError(
-            f"Twelve Data: {payload.get('message', 'respons tidak sah')}"
-        )
+        message = payload.get("message", "respons tidak sah") \
+            if isinstance(payload, dict) else "respons tidak sah"
+        raise RuntimeError(f"Twelve Data: {safe_text(message)}")
 
     values = payload.get("values")
     if not isinstance(values, list):
@@ -230,6 +327,42 @@ def get_trend(interval):
     if fast < slow:
         return "BEARISH"
     return "FLAT"
+
+
+def resolve_trends(state, run_epoch):
+    """Higher-timeframe trends with a per-timeframe cache.
+
+    Without the cache every run spent 6 Twelve Data credits (1,728/day); the
+    free plan allows 800. With it a day costs roughly 490.
+    """
+    cache = state.setdefault("trend_cache", {})
+    valid = {"BULLISH", "BEARISH", "FLAT"}
+    trends = {}
+
+    for key, interval in TREND_INTERVALS:
+        ttl = TREND_TTL[interval]
+        entry = cache.get(key) if isinstance(cache.get(key), dict) else None
+        age = None
+        if entry and entry.get("trend") in valid and finite(entry.get("fetched_epoch")):
+            age = run_epoch - entry["fetched_epoch"]
+
+        if age is not None and 0 <= age < ttl:
+            trends[key] = entry["trend"]
+            continue
+
+        try:
+            trend = get_trend(interval)
+            if trend in valid:
+                cache[key] = {"trend": trend, "fetched_epoch": run_epoch}
+            trends[key] = trend
+        except Exception as exc:
+            if age is not None and 0 <= age < ttl * 3:
+                trends[key] = entry["trend"]       # stale but still usable
+            else:
+                trends[key] = "UNKNOWN"
+            print(f"Trend {key} unavailable: {safe_text(exc)}")
+
+    return trends
 
 
 # ============================================================
@@ -293,39 +426,68 @@ def macd(values):
     return line, signal, histogram
 
 
-def session_vwap(candles):
-    session_date = datetime.fromtimestamp(
-        candles[-1]["t"], timezone.utc
-    ).astimezone(MYT).date()
+def _session_key(epoch):
+    return (int(epoch) - SESSION_ANCHOR_UTC_HOUR * 3600) // 86400
 
-    session = [
-        candle for candle in candles
-        if datetime.fromtimestamp(
-            candle["t"], timezone.utc
-        ).astimezone(MYT).date() == session_date
-    ]
+
+def session_vwap(candles):
+    """Session average price.
+
+    Twelve Data sends no volume for XAU/USD, so this is normally an equal-weight
+    mean of typical prices (flagged in vwap_method), anchored at the gold
+    trading-day start. Right after the anchor, when too few bars exist, it falls
+    back to a rolling window so the vote is not decided by one candle.
+    """
+    key = _session_key(candles[-1]["t"])
+    session = [c for c in candles if _session_key(c["t"]) == key]
+    rolled = False
+    if len(session) < SESSION_MIN_BARS:
+        session = candles[-SESSION_MIN_BARS:]
+        rolled = True
     if not session:
         raise RuntimeError("Session VWAP tidak tersedia")
 
     total_volume = sum(c.get("v", 0.0) for c in session)
-    typical = [
-        (c["h"] + c["l"] + c["c"]) / 3 for c in session
-    ]
+    typical = [(c["h"] + c["l"] + c["c"]) / 3 for c in session]
+    suffix = "_ROLLING" if rolled else ""
 
     if total_volume > 0:
         value = sum(
             typical[i] * session[i].get("v", 0.0)
             for i in range(len(session))
         ) / total_volume
-        return value, "VOLUME_WEIGHTED"
+        return value, "VOLUME_WEIGHTED" + suffix
 
     # Explicit fallback: not a true volume-weighted VWAP.
-    return sum(typical) / len(typical), "EQUAL_WEIGHT_FALLBACK"
+    return sum(typical) / len(typical), "EQUAL_WEIGHT_FALLBACK" + suffix
 
 
 # ============================================================
 # SIGNAL ENGINE - 10 POINTS
 # ============================================================
+
+def htf_check(side, trends):
+    """Higher-timeframe gate. Returns (ok, note).
+
+    H1 and M15 may not oppose the signal, and at least two timeframes must
+    agree with it (and not fewer than the number that disagree).
+    """
+    want = "BULLISH" if side == "BUY" else "BEARISH"
+    opp = "BEARISH" if side == "BUY" else "BULLISH"
+    values = list((trends or {}).values())
+    aligned = sum(v == want for v in values)
+    opposed = sum(v == opp for v in values)
+
+    for label, key in (("H1", "h1"), ("M15", "m15")):
+        if (trends or {}).get(key) == opp:
+            return False, f"{label} {opp} berlawanan dengan {side}"
+    if aligned < 2 or aligned < opposed:
+        return False, (
+            f"trend searah hanya {aligned}/5 (berlawanan {opposed}); "
+            "data trend tidak mencukupi atau bercanggah"
+        )
+    return True, ""
+
 
 def evaluate(candles, trends):
     if len(candles) < MIN_BARS:
@@ -409,34 +571,58 @@ def evaluate(candles, trends):
 
     buy_votes = sum((ma_bull, vwap_bull, rsi_bull, macd_bull))
     sell_votes = sum((ma_bear, vwap_bear, rsi_bear, macd_bear))
-    htf_bull = sum(value == "BULLISH" for value in trends.values())
-    htf_bear = sum(value == "BEARISH" for value in trends.values())
 
-    buy_score = sum((
-        ma_bull, vwap_bull, rsi_bull, macd_bull,
-        htf_bull >= 1, buy_structure, buy_breakout,
-        bullish, body_ok, extension_ok,
-    ))
-    sell_score = sum((
-        ma_bear, vwap_bear, rsi_bear, macd_bear,
-        htf_bear >= 1, sell_structure, sell_breakout,
-        bearish, body_ok, extension_ok,
-    ))
+    # ---- score 0-10, non-overlapping factors -----------------------------
+    # 4 indicator votes + 3 higher-timeframe points + 3 candle-quality points.
+    # Structure / direction / body / extension are MANDATORY conditions below
+    # and therefore carry no points (they used to add a free 4).
+    candle_range = current["h"] - current["l"]
+    close_pos = (price - current["l"]) / candle_range if candle_range > 0 else 0.5
+    strong_body = abs(price - current["o"]) >= atr14 * STRONG_BODY_ATR
+    get = (trends or {}).get
 
-    buy_valid = (
-        buy_score >= MIN_SCORE and buy_votes >= MIN_VOTES
-        and buy_structure and bullish and body_ok and extension_ok
+    buy_htf_points = (
+        int(get("h1") == "BULLISH") + int(get("m15") == "BULLISH")
+        + int("BULLISH" in (get("d1"), get("h4")))
+    )
+    sell_htf_points = (
+        int(get("h1") == "BEARISH") + int(get("m15") == "BEARISH")
+        + int("BEARISH" in (get("d1"), get("h4")))
+    )
+    buy_score = (
+        buy_votes + buy_htf_points + int(buy_breakout)
+        + int(strong_body and bullish) + int(close_pos >= STRONG_CLOSE_FRAC)
+    )
+    sell_score = (
+        sell_votes + sell_htf_points + int(sell_breakout)
+        + int(strong_body and bearish) + int(close_pos <= 1 - STRONG_CLOSE_FRAC)
+    )
+
+    buy_htf_ok, buy_htf_note = htf_check("BUY", trends)
+    sell_htf_ok, sell_htf_note = htf_check("SELL", trends)
+
+    buy_base = (
+        buy_structure and bullish and body_ok and extension_ok
         and atr_pass and not sell_structure
     )
-    sell_valid = (
-        sell_score >= MIN_SCORE and sell_votes >= MIN_VOTES
-        and sell_structure and bearish and body_ok and extension_ok
+    sell_base = (
+        sell_structure and bearish and body_ok and extension_ok
         and atr_pass and not buy_structure
+    )
+    buy_valid = (
+        buy_base and buy_votes >= MIN_VOTES and buy_htf_ok
+        and buy_score >= MIN_SCORE
+    )
+    sell_valid = (
+        sell_base and sell_votes >= MIN_VOTES and sell_htf_ok
+        and sell_score >= MIN_SCORE
     )
 
     side = "WAIT"
     setup_type = "NONE"
     score = max(buy_score, sell_score)
+    blocked_by = None
+    reason = None
 
     if buy_valid and not sell_valid:
         side, score = "BUY", buy_score
@@ -454,10 +640,42 @@ def evaluate(candles, trends):
             "BEARISH ENGULFING" if sell_engulf else
             "RESISTANCE REJECTION"
         )
+    else:
+        # Say WHY there is no setup (the old text was always "Menunggu data.").
+        if not atr_pass:
+            blocked_by = "ATR"
+            reason = f"WAIT — volatiliti ATR di luar julat (nisbah {atr_ratio:.2f})."
+        elif not (buy_structure or sell_structure):
+            blocked_by = "NO_STRUCTURE"
+            reason = "WAIT — tiada struktur (breakout/sweep/rejection/engulfing)."
+        elif buy_structure and sell_structure:
+            blocked_by = "CONFLICT"
+            reason = "WAIT — struktur BUY dan SELL bercanggah."
+        else:
+            cand = "BUY" if buy_structure else "SELL"
+            direction_ok = bullish if cand == "BUY" else bearish
+            votes = buy_votes if cand == "BUY" else sell_votes
+            cand_score = buy_score if cand == "BUY" else sell_score
+            htf_ok, htf_note = (
+                (buy_htf_ok, buy_htf_note) if cand == "BUY"
+                else (sell_htf_ok, sell_htf_note)
+            )
+            if not direction_ok:
+                blocked_by, reason = "DIRECTION", f"WAIT — {cand} tidak sah: arah candle bertentangan."
+            elif not extension_ok:
+                blocked_by, reason = "EXTENSION", f"WAIT — {cand} disekat: harga terlalu jauh dari EMA21."
+            elif not body_ok:
+                blocked_by, reason = "BODY", f"WAIT — {cand} disekat: badan candle terlalu kecil."
+            elif votes < MIN_VOTES:
+                blocked_by, reason = "VOTES", f"WAIT — {cand} disekat: undi indikator {votes}/4 (min {MIN_VOTES})."
+            elif not htf_ok:
+                blocked_by, reason = "HTF", f"WAIT — {cand} disekat: {htf_note}."
+            else:
+                blocked_by, reason = "SCORE", f"WAIT — {cand} skor {cand_score}/10 < {MIN_SCORE}."
 
     quality = (
         "STRONG (A)" if side != "WAIT" and score >= 8 else
-        "MODERATE (B)" if side != "WAIT" and score >= 6 else
+        "MODERATE (B)" if side != "WAIT" and score >= MIN_SCORE else
         "WAIT"
     )
 
@@ -496,6 +714,8 @@ def evaluate(candles, trends):
         "resistance": resistance,
         "trend": trends,
         "indicators": indicators,
+        "blocked_by": blocked_by,
+        "reason": reason,
         "techniques": {
             "snr": bool(buy_rejection or sell_rejection),
             "smc": bool(buy_sweep or sell_sweep),
@@ -535,6 +755,32 @@ def evaluate(candles, trends):
 # ECONOMIC CALENDAR AND NEWS LOCK
 # ============================================================
 
+# Short tokens must match as whole words ("ppi" used to match "shipping").
+_NEWS_TOKENS = re.compile(r"\b(?:fomc|fed|cpi|pce|ppi|gdp|ism)\b")
+_NEWS_PHRASES = (
+    "federal reserve", "interest rate", "rate decision", "inflation",
+    "nonfarm", "non-farm", "payroll", "unemployment", "jobless claims",
+    "retail sales", "producer price", "powell", "minutes", "jolts",
+    "adp employment", "personal income", "personal spending",
+    "employment cost", "consumer confidence", "durable goods",
+)
+
+
+def is_news_event(name):
+    text = str(name).lower()
+    return bool(_NEWS_TOKENS.search(text)) or any(p in text for p in _NEWS_PHRASES)
+
+
+# Which field of a calendar item carries the time, and which zone a value
+# WITHOUT an offset belongs to (the request asks the API for Asia/Kuala_Lumpur).
+_CALENDAR_TIME_FIELDS = (
+    ("release_at_utc", timezone.utc),
+    ("time_utc", timezone.utc),
+    ("time_local", MYT),
+    ("date", MYT),
+)
+
+
 def fetch_economic_calendar():
     query = urllib.parse.urlencode({
         "country": "US",
@@ -547,15 +793,6 @@ def fetch_economic_calendar():
         if not isinstance(payload, dict) or not isinstance(payload.get("events"), list):
             raise RuntimeError("Format kalendar tidak sah")
 
-        keywords = (
-            "fomc", "federal reserve", "fed ", "interest rate",
-            "rate decision", "cpi", "pce", "inflation", "nonfarm",
-            "payroll", "unemployment", "jobless claims", "gdp",
-            "ism", "retail sales", "producer price", "ppi",
-            "powell", "minutes", "jolts", "adp employment",
-            "personal income", "personal spending", "employment cost",
-            "consumer confidence", "durable goods",
-        )
         events = []
 
         for item in payload["events"]:
@@ -569,18 +806,28 @@ def fetch_economic_calendar():
             ).strip()
             if importance < 2 or not name:
                 continue
-            if not any(word in name.lower() for word in keywords):
+            if not is_news_event(name):
                 continue
 
-            date_value = (
-                item.get("release_at_utc") or item.get("time_utc")
-                or item.get("time_local") or item.get("date")
-            )
-            if not date_value:
+            raw_date, naive_tz = None, timezone.utc
+            for field, zone in _CALENDAR_TIME_FIELDS:
+                if item.get(field):
+                    raw_date, naive_tz = item[field], zone
+                    break
+            if not raw_date:
                 continue
+
+            # Normalise to an explicit-offset UTC string: a UTC field without
+            # an offset used to be read as Malaysia time (8 hours wrong).
+            time_known = bool(re.search(r"\d{1,2}:\d{2}", str(raw_date)))
+            try:
+                date_value = iso(parse_datetime(raw_date, naive_tz))
+            except (TypeError, ValueError):
+                date_value, time_known = str(raw_date), False
 
             events.append({
-                "date": str(date_value),
+                "date": date_value,
+                "time_known": time_known,
                 "country": item.get("country", "US"),
                 "event": name,
                 "importance": importance,
@@ -607,11 +854,52 @@ def fetch_economic_calendar():
             "source": "Finance Calendar API",
             "updated_utc": now().isoformat(),
             "events": [],
-            "message": f"Kalendar tidak tersedia: {exc}",
+            "message": f"Kalendar tidak tersedia: {safe_text(exc)}",
             "url": CALENDAR_PAGE,
             "attribution_url": "https://www.financecalendar.com/",
             "timezone_note": "Waktu acara tidak dapat disahkan.",
         }
+
+
+def get_calendar(state, run_time):
+    """Calendar with a cache: fetched at most once per CALENDAR_REFRESH_MIN.
+
+    A failed fetch falls back to the cached copy (up to
+    CALENDAR_MAX_STALE_HOURS old) so the news lock does not silently switch
+    off every time the free calendar API hiccups.
+    """
+    cache = state.get("calendar_cache")
+    cached = None
+    age_min = None
+    if isinstance(cache, dict) and isinstance(cache.get("calendar"), dict):
+        try:
+            age_min = (run_time - parse_datetime(cache["fetched_utc"])).total_seconds() / 60
+            cached = cache["calendar"]
+        except (KeyError, TypeError, ValueError):
+            cached = None
+
+    if cached is not None and 0 <= age_min < CALENDAR_REFRESH_MIN:
+        out = dict(cached)
+        out["from_cache"] = True
+        out["cache_age_minutes"] = round(age_min)
+        return out
+
+    fresh = fetch_economic_calendar()
+    if isinstance(fresh, dict) and fresh.get("status") == "FRESH":
+        state["calendar_cache"] = {"fetched_utc": iso(run_time), "calendar": fresh}
+        return fresh
+
+    if cached is not None and 0 <= age_min <= CALENDAR_MAX_STALE_HOURS * 60:
+        out = dict(cached)
+        out["from_cache"] = True
+        out["cache_age_minutes"] = round(age_min)
+        out["message"] = (
+            f"Kalendar daripada cache ({round(age_min)} minit lalu); "
+            "sambungan semasa gagal."
+        )
+        return out
+
+    return fresh
 
 
 def news_lock(calendar):
@@ -621,7 +909,7 @@ def news_lock(calendar):
     - blocks_signal remains False.
     - Signal generation continues without news filtering.
 
-    A valid calendar can still block new entries within ±30 minutes.
+    A valid calendar can still block new entries within +-30 minutes.
     """
     if not isinstance(calendar, dict) or calendar.get("status") != "FRESH":
         return {
@@ -639,6 +927,8 @@ def news_lock(calendar):
     active_locks = []
 
     for event in calendar.get("events", []):
+        if not isinstance(event, dict) or event.get("time_known") is False:
+            continue          # a date without a time cannot lock a window
         try:
             event_time = parse_datetime(event["date"], MYT)
         except (KeyError, TypeError, ValueError):
@@ -671,7 +961,7 @@ def news_lock(calendar):
 
 
 # ============================================================
-# NOTIFICATIONS
+# NOTIFICATIONS (persisted queue)
 # ============================================================
 
 def notify(title, message):
@@ -693,6 +983,76 @@ def notify(title, message):
         if not 200 <= response.status < 300:
             raise RuntimeError(f"ntfy HTTP {response.status}")
     return True
+
+
+def enqueue_notification(state, key, title, message):
+    """Queue one message; the same key is never queued or sent twice."""
+    sent = state.setdefault("notified_keys", [])
+    queue = state.setdefault("notify_queue", [])
+    if key in sent or any(item.get("key") == key for item in queue):
+        return False
+    queue.append({
+        "key": key, "title": title, "message": message,
+        "tries": 0, "queued_utc": iso(now()),
+    })
+    return True
+
+
+def flush_notifications(state):
+    """Send queued messages. Failed ones stay queued (up to NOTIFY_MAX_TRIES)."""
+    queue = state.get("notify_queue")
+    if not isinstance(queue, list) or not queue:
+        return 0
+    if not NTFY_TOPIC:
+        state["notify_queue"] = []        # nothing configured: do not pile up
+        return 0
+
+    sent_keys = state.setdefault("notified_keys", [])
+    remaining, delivered = [], 0
+    for item in queue:
+        if not isinstance(item, dict):
+            continue
+        try:
+            ok = bool(notify(item.get("title", "MCD"), item.get("message", "")))
+        except Exception as exc:
+            ok = False
+            item["last_error"] = safe_text(exc)
+        if ok:
+            sent_keys.append(item.get("key"))
+            delivered += 1
+            continue
+        item["tries"] = int(item.get("tries", 0)) + 1
+        if item["tries"] < NOTIFY_MAX_TRIES:
+            remaining.append(item)
+        else:
+            sent_keys.append(item.get("key"))     # give up, do not re-queue
+    state["notify_queue"] = remaining
+    state["notified_keys"] = sent_keys[-MAX_NOTIFIED_KEYS:]
+    return delivered
+
+
+def setup_message(setup):
+    return (
+        f'MCD SIGNAL {setup["side"]}\n'
+        f'Symbol: {SYMBOL} | M5\n'
+        f'Entry: {fmt(setup.get("entry"))} (harga boleh dilaksana semasa isyarat)\n'
+        f'SL: {fmt(setup.get("sl"))}\n'
+        f'TP: {fmt(setup.get("tp1"))} ({TP_R:g}R)\n'
+        f'Skor: {setup.get("score")}/10 | Setup: {setup.get("strategy")}\n'
+        f'Tamat tempoh jika belum selesai: {SETUP_MAX_AGE_MIN} minit\n'
+        'Manual execution only; no order was sent.'
+    )
+
+
+def result_message(setup):
+    r = setup.get("r_multiple")
+    r_text = f"{r:+.2f}R" if finite(r) else "N/A"
+    return (
+        f'MCD HASIL {setup.get("status")} - {setup.get("side")}\n'
+        f'Entry: {fmt(setup.get("entry"))} | Keluar: {fmt(setup.get("exit_price"))}\n'
+        f'Keputusan: {r_text} ({setup.get("exit_source", "")})\n'
+        f'ID: {setup.get("id")}'
+    )
 
 
 # ============================================================
@@ -719,6 +1079,28 @@ def _valid_active_setup(setup):
         return sl < entry < tp
 
     return sl > entry > tp
+
+
+def tag_legacy_rows(history):
+    """Flag old rows that were settled long after their own lifetime.
+
+    Before V3.2 a setup could stay ACTIVE for days and then be marked TP/SL at
+    whatever price the next quote showed (up to 49R past the level). Those rows
+    say nothing about the signal, so they are kept but excluded from the stats.
+    """
+    limit = SETUP_MAX_AGE_MIN * 60
+    for item in history:
+        if not isinstance(item, dict) or item.get("quality_flag"):
+            continue
+        if item.get("status") not in ("TP_HIT", "SL_HIT") or "r_multiple" in item:
+            continue
+        try:
+            created = parse_datetime(item["created_utc"])
+            closed = parse_datetime(item["closed_utc"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if (closed - created).total_seconds() > limit:
+            item["quality_flag"] = LEGACY_FLAG
 
 
 def ensure_state(state):
@@ -823,17 +1205,70 @@ def ensure_state(state):
         keep_count = max(0, MAX_HISTORY - len(active_rows))
         valid_history = terminal_and_old_rows[-keep_count:] + active_rows
 
+    tag_legacy_rows(valid_history)
     state["signal_history"] = valid_history
+
+    # V3.2 containers.
+    if not isinstance(state.get("notify_queue"), list):
+        state["notify_queue"] = []
+    if not isinstance(state.get("notified_keys"), list):
+        state["notified_keys"] = []
+    if not isinstance(state.get("trend_cache"), dict):
+        state["trend_cache"] = {}
     return state
 
 
-def create_setup(result, candle, quote):
+def setup_id_for(side, candle_t):
+    return f"{SETUP_ID_PREFIX}-{side}-{candle_t}"
+
+
+def find_history_row(state, setup_id):
+    for item in state.get("signal_history", []):
+        if isinstance(item, dict) and item.get("id") == setup_id:
+            return item
+    return None
+
+
+def rebase_to_quote(result, quote):
+    """Re-price the entry at what a trader can actually get (ask / bid).
+
+    The stop stays where the structure puts it; the target is recomputed so the
+    reward is still TP_R times the REAL risk. Returns False if the geometry no
+    longer makes sense.
+    """
+    side = result["signal"]
+    ref = quote["ask"] if side == "BUY" else quote["bid"]
+    sl = result["sl"]
+    atr = result["atr14"]
+    if side == "BUY":
+        if not sl < ref:
+            return False
+    elif not sl > ref:
+        return False
+
+    risk = abs(ref - sl)
+    if risk <= 0:
+        return False
+    tp = ref + risk * TP_R if side == "BUY" else ref - risk * TP_R
+    result.update({
+        "signal_close": result["entry"],
+        "entry": ref,
+        "zone_low": ref - atr * 0.15,
+        "zone_high": ref + atr * 0.15,
+        "tp1": tp,
+        "risk_distance": risk,
+    })
+    return True
+
+
+def create_setup(result, candle, quote, run_time=None):
     side = result["signal"]
     key = f"{side}-{candle['t']}"
-    setup_id = f"{SETUP_ID_PREFIX}-{key}"
+    run_time = run_time or now()
+    entered_epoch = int(run_time.timestamp())
 
     return {
-        "id": setup_id,
+        "id": f"{SETUP_ID_PREFIX}-{key}",
         "key": key,
         "side": side,
         "status": "ACTIVE",
@@ -845,64 +1280,175 @@ def create_setup(result, candle, quote):
         "risk_distance": result["risk_distance"],
         "strategy": result["strategy"],
         "score": result["score"],
+        "score_ver": SCORE_VERSION,
         "quality": result["quality"],
+        "atr14": result.get("atr14"),
+        "signal_close": result.get("signal_close"),
+        "spread_at_entry": quote["spread"],
+        "htf": dict(result.get("trend") or {}),
         "created_candle_t": candle["t"],
         "created_utc": iso(datetime.fromtimestamp(
             candle["t"] + 300, timezone.utc
         )),
+        "entered_utc": iso(run_time),
+        "expires_utc": iso_epoch(entered_epoch + SETUP_MAX_AGE_MIN * 60),
         "created_quote_utc": quote["timestamp"],
         "last_checked_quote_timestamp": None,
+        "last_checked_candle_t": None,
         "closed_utc": None,
         "exit_price": None,
         "exit_reason": None,
     }
 
 
-def monitor_active_setups(state, quote):
-    active_setups = state["active_setups"]
-    still_active = []
-    changed = []
+def setup_epochs(setup):
+    """(entered_epoch, expires_epoch) for a setup, or (None, None)."""
+    for key in ("entered_utc", "created_utc"):
+        raw = setup.get(key)
+        if not raw:
+            continue
+        try:
+            entered = int(parse_datetime(raw).timestamp())
+        except (TypeError, ValueError):
+            continue
+        return entered, entered + SETUP_MAX_AGE_MIN * 60
+    return None, None
 
-    for setup in active_setups:
+
+def r_multiple(side, entry, risk, exit_price):
+    if not all(finite(x) for x in (entry, risk, exit_price)) or risk <= 0:
+        return None
+    move = exit_price - entry if side == "BUY" else entry - exit_price
+    return round(move / risk, 3)
+
+
+def _close_setup(setup, status, exit_price, price_type, source, closed_epoch,
+                 ambiguous=False, quote_stamp=None):
+    risk = abs(float(setup["entry"]) - float(setup["sl"]))
+    setup["status"] = status
+    setup["exit_reason"] = status
+    setup["exit_price"] = exit_price
+    setup["exit_price_type"] = price_type
+    setup["exit_source"] = source
+    setup["closed_utc"] = iso_epoch(closed_epoch)
+    setup["r_multiple"] = r_multiple(
+        setup["side"], float(setup["entry"]), risk, exit_price
+    )
+    if ambiguous:
+        setup["ambiguous_bar"] = True
+    if quote_stamp:
+        setup["exit_quote_utc"] = quote_stamp
+    return setup
+
+
+def monitor_active_setups(state, quote=None, candles=None, run_time=None):
+    """Decide TP / SL / EXPIRED for every active setup.
+
+    1. Closed M5 candles after the signal candle are replayed in order, so a
+       late or skipped run cannot miss a touch. If SL and TP are both inside one
+       candle the order is unknown and SL is recorded (pessimistic). A gap past
+       the stop is priced at the open, not at the stop; a gap past the target is
+       credited at the target only.
+    2. The sampled quote then covers the candle that is still forming.
+    3. A setup that is still unresolved after SETUP_MAX_AGE_MIN minutes
+       EXPIRES, marked at the last close inside its lifetime.
+    """
+    run_time = run_time or now()
+    run_epoch = int(run_time.timestamp())
+    bars = sorted(candles or [], key=lambda c: c["t"])
+    still_active, changed = [], []
+
+    for setup in state["active_setups"]:
         if not isinstance(setup, dict) or setup.get("status") != "ACTIVE":
             continue
-
         side = setup.get("side")
         if side not in ("BUY", "SELL"):
             continue
-
-        quote_stamp = quote["timestamp"]
-        if setup.get("last_checked_quote_timestamp") == quote_stamp:
-            still_active.append(setup)
-            continue
-
-        setup["last_checked_quote_timestamp"] = quote_stamp
-        sampled_price = quote["bid"] if side == "BUY" else quote["ask"]
-
         try:
             sl = float(setup["sl"])
             tp = float(setup["tp1"])
+            float(setup["entry"])
         except (KeyError, TypeError, ValueError):
             still_active.append(setup)
             continue
 
-        sl_hit = sampled_price <= sl if side == "BUY" else sampled_price >= sl
-        tp_hit = sampled_price >= tp if side == "BUY" else sampled_price <= tp
+        entered, expires = setup_epochs(setup)
 
-        # Conservative handling if both levels are crossed between samples:
-        # record SL first because intrabar order is unknown.
-        outcome = "SL_HIT" if sl_hit else "TP_HIT" if tp_hit else None
+        after_t = setup.get("created_candle_t")
+        if not isinstance(after_t, int):
+            after_t = (entered - 300) if entered is not None else run_epoch
+        checked_t = setup.get("last_checked_candle_t")
+        if isinstance(checked_t, int):
+            after_t = max(after_t, checked_t)
 
-        if outcome:
-            setup["status"] = outcome
-            setup["exit_reason"] = outcome
-            setup["exit_price"] = sampled_price
-            setup["exit_price_type"] = "BID" if side == "BUY" else "ASK"
-            setup["closed_utc"] = now().isoformat()
-            setup["exit_quote_utc"] = quote_stamp
-            changed.append(setup)
-        else:
+        outcome = None
+        for c in bars:
+            if c["t"] <= after_t:
+                continue
+            close_t = c["t"] + 300
+            if expires is not None and close_t > expires:
+                break
+            setup["last_checked_candle_t"] = c["t"]
+            setup["last_mark_price"] = c["c"]
+            setup["last_mark_epoch"] = close_t
+
+            if side == "BUY":
+                sl_hit, tp_hit = c["l"] <= sl, c["h"] >= tp
+            else:
+                sl_hit, tp_hit = c["h"] >= sl, c["l"] <= tp
+
+            if sl_hit:
+                if side == "BUY":
+                    exit_price = min(sl, c["o"])
+                    gap = c["o"] < sl
+                else:
+                    exit_price = max(sl, c["o"])
+                    gap = c["o"] > sl
+                outcome = ("SL_HIT", exit_price, "GAP_OPEN" if gap else "LEVEL",
+                           "CANDLE", close_t, tp_hit, None)
+                break
+            if tp_hit:
+                outcome = ("TP_HIT", tp, "LEVEL", "CANDLE", close_t, False, None)
+                break
+
+        in_life = expires is None or run_epoch < expires
+        if outcome is None and quote is not None and in_life:
+            stamp = quote["timestamp"]
+            if setup.get("last_checked_quote_timestamp") != stamp:
+                setup["last_checked_quote_timestamp"] = stamp
+                sampled = quote["bid"] if side == "BUY" else quote["ask"]
+                if side == "BUY":
+                    sl_hit, tp_hit = sampled <= sl, sampled >= tp
+                else:
+                    sl_hit, tp_hit = sampled >= sl, sampled <= tp
+                try:
+                    q_epoch = int(parse_datetime(stamp).timestamp())
+                except (TypeError, ValueError):
+                    q_epoch = run_epoch
+                if sl_hit:
+                    exit_price = min(sl, sampled) if side == "BUY" else max(sl, sampled)
+                    outcome = ("SL_HIT", exit_price,
+                               "QUOTE", "QUOTE", q_epoch, False, stamp)
+                elif tp_hit:
+                    outcome = ("TP_HIT", tp, "LEVEL", "QUOTE", q_epoch, False, stamp)
+
+        if outcome is None and expires is not None and run_epoch >= expires:
+            mark = setup.get("last_mark_price")
+            if finite(mark):
+                outcome = ("EXPIRED", mark, "MARK", "EXPIRY", expires, False, None)
+            elif quote is not None:
+                sampled = quote["bid"] if side == "BUY" else quote["ask"]
+                outcome = ("EXPIRED", sampled, "QUOTE", "EXPIRY", expires, False,
+                           quote["timestamp"])
+
+        if outcome is None:
             still_active.append(setup)
+            continue
+
+        status, exit_price, price_type, source, closed_epoch, ambiguous, q_stamp = outcome
+        _close_setup(setup, status, exit_price, price_type, source,
+                     closed_epoch, ambiguous, q_stamp)
+        changed.append(setup)
 
     state["active_setups"] = still_active
     return changed
@@ -957,43 +1503,215 @@ def update_history(state, changed_setups):
     state["signal_history"] = history
 
 
+# ============================================================
+# PERFORMANCE
+# ============================================================
+
+def row_r(item):
+    """Result of one closed row in R (risk units), or None if unknown."""
+    value = item.get("r_multiple")
+    if finite(value):
+        return float(value)
+    status = item.get("status")
+    if status == "SL_HIT":
+        return -1.0
+    if status == "TP_HIT":
+        entry, sl, tp = item.get("entry"), item.get("sl"), item.get("tp1")
+        if all(finite(x) for x in (entry, sl, tp)) and entry != sl:
+            return abs(tp - entry) / abs(entry - sl)
+    return None
+
+
+def wilson_interval(wins, n, z=1.96):
+    """95% Wilson interval for a win rate, in percent."""
+    if n <= 0:
+        return None
+    p = wins / n
+    denom = 1 + z * z / n
+    centre = p + z * z / (2 * n)
+    margin = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
+    return [round(max(0.0, (centre - margin) / denom) * 100, 1),
+            round(min(1.0, (centre + margin) / denom) * 100, 1)]
+
+
+def _group_stats(rows):
+    tp = sum(x.get("status") == "TP_HIT" for x in rows)
+    sl = sum(x.get("status") == "SL_HIT" for x in rows)
+    expired = sum(x.get("status") == "EXPIRED" for x in rows)
+    decided = tp + sl
+    rs = [r for r in (row_r(x) for x in rows) if r is not None]
+    return {
+        "n": len(rows),
+        "tp": tp,
+        "sl": sl,
+        "expired": expired,
+        "win_rate_percent": round(tp / decided * 100, 1) if decided else None,
+        "avg_r": round(statistics.mean(rs), 3) if rs else None,
+    }
+
+
+def _score_bucket(score):
+    if not finite(score):
+        return None
+    return "8-10" if score >= 8 else "6-7"
+
+
 def calculate_performance(history):
-    terminal = [
-        item for item in history
-        if item.get("status") in ("TP_HIT", "SL_HIT")
-    ]
+    rows = [x for x in history if isinstance(x, dict)]
+    excluded = [x for x in rows if x.get("quality_flag") == LEGACY_FLAG]
+    counted = [x for x in rows if x.get("quality_flag") != LEGACY_FLAG]
+
+    terminal = [x for x in counted if x.get("status") in ("TP_HIT", "SL_HIT")]
+    expired = [x for x in counted if x.get("status") == "EXPIRED"]
+    closed = terminal + expired
+
     tp = sum(item.get("status") == "TP_HIT" for item in terminal)
     sl = sum(item.get("status") == "SL_HIT" for item in terminal)
     decided = len(terminal)
+
+    r_values = []
+    profit_usd = loss_usd = 0.0
+    for item in closed:
+        r = row_r(item)
+        if r is None:
+            continue
+        r_values.append(r)
+        entry, sl_level = item.get("entry"), item.get("sl")
+        if all(finite(x) for x in (entry, sl_level)):
+            # price distance x 1 oz = USD for 0.01 lot XAUUSD
+            value = r * abs(entry - sl_level)
+            if value >= 0:
+                profit_usd += value
+            else:
+                loss_usd += -value
+
+    by_strategy = {}
+    for item in closed:
+        name = str(item.get("strategy") or "—").upper()
+        by_strategy.setdefault(name, []).append(item)
+    by_score = {}
+    for item in closed:
+        if item.get("score_ver") != SCORE_VERSION:
+            continue
+        bucket = _score_bucket(item.get("score"))
+        if bucket:
+            by_score.setdefault(bucket, []).append(item)
 
     return {
         "total_entries": len(history),
         "active_entries": sum(x.get("status") == "ACTIVE" for x in history),
         "tp_hits": tp,
         "sl_hits": sl,
+        "expired_entries": len(expired),
         "decided_entries": decided,
         "win_rate_percent": round(tp / decided * 100, 2) if decided else None,
+        "win_rate_ci95": wilson_interval(tp, decided),
+        "break_even_win_rate_percent": round(100 / (1 + TP_R), 1),
+        "avg_r": round(statistics.mean(r_values), 3) if r_values else None,
+        "total_r": round(sum(r_values), 2) if r_values else None,
+        "gross_profit_usd_001": round(profit_usd, 2),
+        "gross_loss_usd_001": round(loss_usd, 2),
+        "net_usd_001": round(profit_usd - loss_usd, 2),
+        "excluded_stale_entries": len(excluded),
+        "sample_warning": decided < 30,
+        "by_side": {
+            side: _group_stats([x for x in closed if x.get("side") == side])
+            for side in ("BUY", "SELL")
+        },
+        "by_strategy": {k: _group_stats(v) for k, v in sorted(by_strategy.items())},
+        "by_score": {k: _group_stats(v) for k, v in sorted(by_score.items())},
         "note": (
-            "Keputusan berdasarkan quote Biquote yang disampel, "
-            "bukan pengesahan fill broker."
+            "Keputusan dimodelkan daripada candle M5 Twelve Data dan quote "
+            "Biquote, bukan pengesahan fill broker. Rekod lama yang diselesaikan "
+            "jauh selepas tempoh setup dikecualikan."
         ),
     }
+
+
+def public_row(item):
+    keys = (
+        "id", "side", "status", "entry", "sl", "tp1", "strategy", "score",
+        "score_ver", "quality", "created_utc", "closed_utc", "exit_price",
+        "exit_reason", "exit_source", "r_multiple", "quality_flag",
+        "ambiguous_bar",
+    )
+    return {k: item[k] for k in keys if k in item}
 
 
 # ============================================================
 # MAIN LOOP
 # ============================================================
 
-def main():
-    run_time = now()
-    state = ensure_state(read_state())
+def _block(result, label, code, reason):
+    result.update({
+        "signal": "WAIT", "quality": "WAIT", "strategy": label,
+        "entry": None, "zone_low": None, "zone_high": None,
+        "sl": None, "tp1": None, "risk_distance": None,
+        "blocked_by": code, "reason": reason,
+    })
 
-    # Calendar failure is handled by news_lock() as non-blocking.
-    calendar = fetch_economic_calendar()
-    news = news_lock(calendar)
 
-    public = {
-        "version": "V3.1-MULTI-SETUP",
+def apply_gates(result, quote, news, state, candle, run_time):
+    """Run the execution-side gates on a BUY/SELL candidate.
+
+    Returns a NEW setup dict when the candidate may be recorded, otherwise
+    None (and `result` has been turned into a WAIT with the reason).
+    """
+    side = result["signal"]
+    if side not in ("BUY", "SELL"):
+        return None
+
+    existing = find_history_row(state, setup_id_for(side, candle["t"]))
+    if existing is not None:
+        if existing.get("status") == "ACTIVE":
+            for key in ("entry", "zone_low", "zone_high", "sl", "tp1", "risk_distance"):
+                if key in existing:
+                    result[key] = existing[key]
+            result["reason"] = "Setup aktif direkodkan (candle yang sama)."
+        else:
+            _block(result, "DUPLIKAT", "DUPLICATE",
+                   f"WAIT — setup candle ini sudah {existing.get('status')}.")
+        return None
+
+    if news["blocks_signal"]:
+        _block(result, "NEWS FILTER", "NEWS", news["message"])
+        return None
+
+    executable = quote["ask"] if side == "BUY" else quote["bid"]
+    drift = abs(executable - result["entry"])
+    if drift > result["atr14"] * MAX_ENTRY_DRIFT_ATR:
+        _block(result, "NO CHASE", "DRIFT",
+               f"WAIT — harga sudah bergerak {drift / result['atr14']:.2f} ATR "
+               f"dari isyarat (maks {MAX_ENTRY_DRIFT_ATR:g}).")
+        return None
+
+    if not rebase_to_quote(result, quote):
+        _block(result, "GEOMETRY", "GEOMETRY",
+               "WAIT — harga semasa sudah melepasi SL; setup tidak sah.")
+        return None
+
+    if quote["spread"] > MAX_SPREAD_RISK_FRAC * result["risk_distance"]:
+        _block(result, "SPREAD", "SPREAD",
+               f"WAIT — spread {quote['spread']:.2f} terlalu besar berbanding "
+               f"jarak SL {result['risk_distance']:.2f}.")
+        return None
+
+    active = state["active_setups"]
+    if any(item.get("side") == side for item in active):
+        _block(result, "ACTIVE LIMIT", "ACTIVE_LIMIT",
+               f"WAIT — setup {side} masih aktif; tunggu ia selesai.")
+        return None
+    if len(active) >= MAX_ACTIVE_SETUPS:
+        _block(result, "ACTIVE LIMIT", "ACTIVE_LIMIT",
+               f"WAIT — sudah ada {len(active)} setup aktif (had {MAX_ACTIVE_SETUPS}).")
+        return None
+
+    return create_setup(result, candle, quote, run_time)
+
+
+def _new_public(run_time, calendar, news, state):
+    return {
+        "version": VERSION,
         "symbol": SYMBOL,
         "timeframe": "M5",
         "data_source": "Twelve Data OHLC + Biquote sampled quote",
@@ -1007,6 +1725,7 @@ def main():
         "score": 0,
         "quality": "WAIT",
         "reason": "Menunggu data.",
+        "blocked_by": None,
         "entry": None,
         "zone_low": None,
         "zone_high": None,
@@ -1031,125 +1750,102 @@ def main():
         },
         "economic_calendar": calendar,
         "news_impact": news,
-        "active_setups": state["active_setups"],
-        "active_setup": state["active_setups"][-1] if state["active_setups"] else None,
-        "signal_history": state["signal_history"],
-        "performance": calculate_performance(state["signal_history"]),
+        "config": {
+            "score_version": SCORE_VERSION,
+            "min_score": MIN_SCORE,
+            "min_votes": MIN_VOTES,
+            "tp_r": TP_R,
+            "setup_max_age_min": SETUP_MAX_AGE_MIN,
+            "max_entry_drift_atr": MAX_ENTRY_DRIFT_ATR,
+            "max_active_setups": MAX_ACTIVE_SETUPS,
+        },
         "chart_candles": [],
     }
 
+
+def _attach_book(public, state):
+    """Active setups, history (compact) and performance from the full state."""
+    history = state["signal_history"]
+    public["active_setups"] = state["active_setups"]
+    public["active_setup"] = (
+        state["active_setups"][-1] if state["active_setups"] else None
+    )
+    public["signal_history"] = [public_row(x) for x in history[-PUBLIC_HISTORY_ROWS:]]
+    public["history_total"] = len(history)
+    public["performance"] = calculate_performance(history)
+    public["notify_queue_size"] = len(state.get("notify_queue", []))
+
+
+def main():
+    run_time = now()
+    run_epoch = int(run_time.timestamp())
+    state = ensure_state(read_state())
+
+    # Calendar failure is handled by news_lock() as non-blocking.
+    calendar = get_calendar(state, run_time)
+    news = news_lock(calendar)
+    public = _new_public(run_time, calendar, news, state)
+
+    quote, candles, data_error = None, None, None
     try:
         quote = get_quote()
-        candles = get_bars("5m", 1000)
-        candles = [x for x in candles if not x["is_open"]]
+    except Exception as exc:
+        data_error = exc
 
-        if len(candles) < MIN_BARS:
-            raise RuntimeError(f"Candle M5 tidak mencukupi: {len(candles)}")
+    # Weekend / closed market and nothing to watch: do not burn API credits.
+    if quote is not None or state["active_setups"]:
+        try:
+            candles = [x for x in get_bars("5m", 1000) if not x["is_open"]]
+        except Exception as exc:
+            data_error = data_error or exc
+
+    # 1. Existing setups are monitored whatever the signal engine does next.
+    try:
+        changed = monitor_active_setups(state, quote, candles, run_time)
+        update_history(state, changed)
+        for setup in changed:
+            enqueue_notification(
+                state, f'{setup["id"]}:{setup["status"]}',
+                f'MCD HASIL - {setup["status"]}', result_message(setup),
+            )
+    except Exception as exc:
+        public["monitor_error"] = safe_text(exc)
+        print("MCD monitor error:", safe_text(exc))
+
+    # 2. New signal.
+    try:
+        if data_error is not None:
+            raise data_error
+        if not candles or len(candles) < MIN_BARS:
+            raise RuntimeError(f"Candle M5 tidak mencukupi: {len(candles or [])}")
 
         last = candles[-1]
-        epoch = int(run_time.timestamp())
-        candle_age = epoch - (last["t"] + 300)
+        candle_age = run_epoch - (last["t"] + 300)
 
         if candle_age < 0 or candle_age > MAX_CANDLE_AGE:
             raise RuntimeError(f"Candle M5 lapuk: {candle_age}s")
         if len(candles) > 1 and last["t"] - candles[-2]["t"] > 600:
             raise RuntimeError("Jurang candle M5 terlalu besar")
 
-        trends = {}
-        for key, interval in (
-            ("d1", "1d"), ("h4", "4h"), ("h1", "1h"),
-            ("m30", "30m"), ("m15", "15m"),
-        ):
-            try:
-                trends[key] = get_trend(interval)
-            except Exception as exc:
-                trends[key] = "UNKNOWN"
-                print(f"Trend {key} unavailable: {exc}")
-
+        trends = resolve_trends(state, run_epoch)
         result = evaluate(candles, trends)
 
-        # Monitor every existing setup on every successful quote cycle.
-        changed = monitor_active_setups(state, quote)
-        update_history(state, changed)
-
-        # A valid news lock blocks only new entries.
-        # Calendar error has blocks_signal=False, so signal continues.
-        candidate = result["signal"]
-        if news["blocks_signal"] and candidate in ("BUY", "SELL"):
-            result["signal"] = "WAIT"
-            result["quality"] = "WAIT"
-            result["strategy"] = "NEWS FILTER"
-            result["entry"] = None
-            result["zone_low"] = None
-            result["zone_high"] = None
-            result["sl"] = None
-            result["tp1"] = None
-            result["risk_distance"] = None
-            result["reason"] = news["message"]
-
-        # Do not chase entries that have already moved too far.
-        if result["signal"] in ("BUY", "SELL"):
-            executable_price = (
-                quote["ask"] if result["signal"] == "BUY"
-                else quote["bid"]
+        setup = apply_gates(result, quote, news, state, last, run_time)
+        if setup is not None:
+            state["active_setups"].append(setup)
+            state["signal_history"].append(dict(setup))
+            enqueue_notification(
+                state, f'{setup["id"]}:NEW',
+                f'MCD SIGNAL - {setup["side"]}', setup_message(setup),
             )
-            drift = abs(executable_price - result["entry"])
-            if drift > result["atr14"] * MAX_ENTRY_DRIFT_ATR:
-                result["signal"] = "WAIT"
-                result["quality"] = "WAIT"
-                result["strategy"] = "NO CHASE"
-                result["entry"] = None
-                result["zone_low"] = None
-                result["zone_high"] = None
-                result["sl"] = None
-                result["tp1"] = None
-                result["risk_distance"] = None
-                result["reason"] = "WAIT — harga sudah bergerak terlalu jauh."
-
-        # Record each new setup independently. Existing active setups are retained.
-        if result["signal"] in ("BUY", "SELL"):
-            setup = create_setup(result, last, quote)
-            duplicate = any(
-                item.get("id") == setup["id"]
-                for item in state["active_setups"]
-            )
-            already_recorded = any(
-                item.get("id") == setup["id"]
-                for item in state["signal_history"]
-            )
-
-            if not duplicate and not already_recorded:
-                state["active_setups"].append(setup)
-                state["signal_history"].append(dict(setup))
-                try:
-                    notify(
-                        f'MCD SIGNAL - {result["signal"]}',
-                        (
-                            f'MCD SIGNAL {result["signal"]}\n'
-                            f'Symbol: {SYMBOL} | M5\n'
-                            f'Entry: {fmt(result["entry"])}\n'
-                            f'SL: {fmt(result["sl"])}\n'
-                            f'TP: {fmt(result["tp1"])} ({TP_R:g}R)\n'
-                            f'Score: {result["score"]}/10\n'
-                            f'Setup: {result["strategy"]}\n'
-                            f'Quote: {fmt(quote["mid"])}\n'
-                            'Manual execution only; no order was sent.'
-                        ),
-                    )
-                except Exception as exc:
-                    public["notification_error"] = str(exc)
 
         update_history(state, [])
-        active_setups = state["active_setups"]
-        history = state["signal_history"]
 
         public.update(result)
         public.update({
             "data_status": "FRESH",
             "updated_utc": run_time.isoformat(),
-            "last_candle_utc": datetime.fromtimestamp(
-                last["t"] + 300, timezone.utc
-            ).isoformat(),
+            "last_candle_utc": iso_epoch(last["t"] + 300),
             "candle_age_seconds": candle_age,
             "price": quote["mid"],
             "quote_bid": quote["bid"],
@@ -1167,25 +1863,24 @@ def main():
                 else "BEARISH" if candles[-1]["c"] < candles[-10]["c"]
                 else "FLAT"
             ),
-            "active_setups": active_setups,
-            "active_setup": active_setups[-1] if active_setups else None,
-            "signal_history": history,
-            "performance": calculate_performance(history),
             "chart_candles": [
                 {key: candle[key] for key in ("t", "o", "h", "l", "c")}
                 for candle in candles[-60:]
             ],
         })
 
-        if result["signal"] == "WAIT" and not public.get("reason"):
+        if public["signal"] in ("BUY", "SELL"):
+            if setup is not None:
+                public["reason"] = (
+                    "Setup baharu direkodkan. Sahkan harga, spread dan "
+                    "risiko pada platform broker sebelum entry manual."
+                )
+            else:
+                public["reason"] = result.get("reason") or "Setup aktif direkodkan."
+        elif not public.get("reason"):
             public["reason"] = (
                 f'WAIT — BUY {result["buy_score"]}/10; '
                 f'SELL {result["sell_score"]}/10.'
-            )
-        elif result["signal"] in ("BUY", "SELL"):
-            public["reason"] = (
-                "Setup baharu direkodkan. Sahkan harga, spread dan "
-                "risiko pada platform broker sebelum entry manual."
             )
 
         # Keep calendar status visible even when the signal engine runs normally.
@@ -1198,12 +1893,13 @@ def main():
         state["last_candle_t"] = last["t"]
 
     except Exception as exc:
+        text = safe_text(exc)
         public.update({
             "data_status": "DATA_ERROR",
             "signal": "WAIT",
             "score": 0,
             "quality": "WAIT",
-            "reason": f"DATA_ERROR — {exc}. Signal baharu disekat.",
+            "reason": f"DATA_ERROR — {text}. Signal baharu disekat.",
             "entry": None,
             "zone_low": None,
             "zone_high": None,
@@ -1212,26 +1908,39 @@ def main():
             "risk_distance": None,
             "indicators": {},
             "chart_candles": [],
-            "active_setups": state["active_setups"],
-            "active_setup": state["active_setups"][-1] if state["active_setups"] else None,
-            "signal_history": state["signal_history"],
-            "performance": calculate_performance(state["signal_history"]),
         })
         state["last_status"] = "DATA_ERROR"
-        state["last_error"] = str(exc)
+        state["last_error"] = text
         state["last_run_utc"] = run_time.isoformat()
-        print("MCD DATA_ERROR:", exc)
+        print("MCD DATA_ERROR:", text)
 
-    public["active_setups"] = state["active_setups"]
-    public["active_setup"] = (
-        state["active_setups"][-1] if state["active_setups"] else None
-    )
-    public["signal_history"] = state["signal_history"]
-    public["performance"] = calculate_performance(state["signal_history"])
+    _attach_book(public, state)
 
-    write_json(STATUS_FILE, public)
-    write_json(STATE_FILE, state)
+    # Persist first, notify afterwards: a crash can never lose a recorded setup
+    # and then send a second alert for it on the next run.
+    write_json(STATUS_FILE, public, compact=True)
+    write_state_if_changed(state)
+
+    if not DEFER_NOTIFY:
+        flush_notifications(state)
+        write_state_if_changed(state)
+
+
+def flush_only():
+    """`--flush`: send queued notifications and save the updated queue."""
+    state = ensure_state(read_state())
+    delivered = flush_notifications(state)
+    write_state_if_changed(state)
+    print(f"Notifikasi dihantar: {delivered}; baki dalam giliran: "
+          f"{len(state.get('notify_queue', []))}")
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        if "--flush" in sys.argv[1:]:
+            flush_only()
+        else:
+            main()
+    except StateCorruptError as exc:
+        print("FATAL:", exc, file=sys.stderr)
+        raise SystemExit(1)
