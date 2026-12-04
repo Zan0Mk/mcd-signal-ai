@@ -1,0 +1,94 @@
+name: MCD CI
+
+# Checks that used to run on every 5-minute monitor run now run only when the
+# code changes.
+
+on:
+  push:
+    paths-ignore:
+      - signal_status.json
+      - .mcd_signal_state.json
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests and static checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Check required files
+        run: |
+          set -euo pipefail
+          for f in mcd_monitor.py validate_status.py index.html sw.js \
+                   manifest.webmanifest icon.svg icon-192.png icon-512.png \
+                   icon-maskable-512.png .gitignore \
+                   .github/scripts/commit_data.sh; do
+            test -f "$f" || { echo "missing $f"; exit 1; }
+          done
+
+      - name: Python syntax check
+        run: python -m py_compile mcd_monitor.py validate_status.py
+
+      - name: Shell syntax check
+        run: bash -n .github/scripts/commit_data.sh
+
+      - name: Run unit tests
+        run: python -m unittest discover -s . -p 'test_*.py' -v
+
+      - name: Validate dashboard JavaScript
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class ScriptParser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.inside = False
+                  self.external = False
+                  self.current = []
+                  self.scripts = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag == "script":
+                      self.inside = True
+                      self.external = bool(dict(attrs).get("src"))
+                      self.current = []
+
+              def handle_data(self, data):
+                  if self.inside and not self.external:
+                      self.current.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag == "script" and self.inside:
+                      if not self.external:
+                          self.scripts.append("".join(self.current))
+                      self.inside = False
+
+          parser = ScriptParser()
+          parser.feed(Path("index.html").read_text(encoding="utf-8"))
+
+          scripts = [s for s in parser.scripts if s.strip()]
+          if not scripts:
+              raise SystemExit("No inline JavaScript found")
+
+          Path("/tmp/mcd.js").write_text("\n;\n".join(scripts), encoding="utf-8")
+          PY
+
+          node --check /tmp/mcd.js
+          node --check sw.js
+
+      - name: Validate manifest
+        run: python -c "import json; m=json.load(open('manifest.webmanifest')); assert m['icons'], 'no icons'"
