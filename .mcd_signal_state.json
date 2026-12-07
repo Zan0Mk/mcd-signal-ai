@@ -6,8 +6,8 @@
   "last_event_time": null,
   "last_status": "DATA_VALID",
   "last_error": null,
-  "last_candle_t": 1796604600,
-  "last_run_utc": "2026-12-07T00:58:28.563347+00:00",
+  "last_candle_t": 1796604900,
+  "last_run_utc": "2026-12-07T01:04:28.813330+00:00",
   "active_setups": [],
   "signal_history": [
     {
@@ -1259,15 +1259,15 @@
     },
     "h4": {
       "trend": "BULLISH",
-      "fetched_epoch": 1796601857
+      "fetched_epoch": 1796605468
     },
     "h1": {
       "trend": "BULLISH",
-      "fetched_epoch": 1796601857
+      "fetched_epoch": 1796605468
     },
     "m30": {
       "trend": "BULLISH",
-      "fetched_epoch": 1796603668
+      "fetched_epoch": 1796605468
     },
     "m15": {
       "trend": "BULLISH",
