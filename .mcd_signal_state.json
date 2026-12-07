@@ -1292,17 +1292,10 @@
     }
   ],
   "last_setup_key": "SELL-1793352900",
-  "notify_queue": [
-    {
-      "key": "MCD-SELL-1796651400:SL_HIT",
-      "title": "MCD HASIL - SL_HIT",
-      "message": "MCD HASIL SL_HIT - SELL\nEntry: 3758.58 | Keluar: 3786.07\nKeputusan: -1.09R (QUOTE)\nID: MCD-SELL-1796651400",
-      "tries": 0,
-      "queued_utc": "2026-12-07T14:56:15.312826+00:00"
-    }
-  ],
+  "notify_queue": [],
   "notified_keys": [
-    "MCD-SELL-1796651400:NEW"
+    "MCD-SELL-1796651400:NEW",
+    "MCD-SELL-1796651400:SL_HIT"
   ],
   "trend_cache": {
     "d1": {
