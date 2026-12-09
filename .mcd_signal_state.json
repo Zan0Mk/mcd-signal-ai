@@ -4,10 +4,10 @@
   "last_checked_candle_t": null,
   "last_event": null,
   "last_event_time": null,
-  "last_status": "DATA_ERROR",
-  "last_error": "Candle M5 lapuk: -1s",
-  "last_candle_t": 1796812500,
-  "last_run_utc": "2026-12-09T10:49:59.932096+00:00",
+  "last_status": "DATA_VALID",
+  "last_error": null,
+  "last_candle_t": 1796813400,
+  "last_run_utc": "2026-12-09T10:55:59.477272+00:00",
   "active_setups": [],
   "signal_history": [
     {
@@ -1489,7 +1489,7 @@
     },
     "m15": {
       "trend": "BULLISH",
-      "fetched_epoch": 1796812319
+      "fetched_epoch": 1796813759
     }
   }
 }
