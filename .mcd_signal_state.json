@@ -5,9 +5,9 @@
   "last_event": null,
   "last_event_time": null,
   "last_status": "DATA_ERROR",
-  "last_error": "The read operation timed out",
+  "last_error": "HTTP Error 500: Internal Server Error",
   "last_candle_t": 1796879100,
-  "last_run_utc": "2026-12-10T05:19:23.994465+00:00",
+  "last_run_utc": "2026-12-10T05:49:24.287175+00:00",
   "active_setups": [],
   "signal_history": [
     {
