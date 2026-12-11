@@ -4,10 +4,10 @@
   "last_checked_candle_t": null,
   "last_event": null,
   "last_event_time": null,
-  "last_status": "DATA_VALID",
-  "last_error": null,
+  "last_status": "DATA_ERROR",
+  "last_error": "HTTP Error 404: Not Found",
   "last_candle_t": 1797026100,
-  "last_run_utc": "2026-12-11T22:00:01.445885+00:00",
+  "last_run_utc": "2026-12-11T22:06:02.279263+00:00",
   "active_setups": [],
   "signal_history": [
     {
