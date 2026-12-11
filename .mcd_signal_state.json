@@ -6,8 +6,8 @@
   "last_event_time": null,
   "last_status": "DATA_VALID",
   "last_error": null,
-  "last_candle_t": 1796957700,
-  "last_run_utc": "2026-12-11T03:01:05.987235+00:00",
+  "last_candle_t": 1796958000,
+  "last_run_utc": "2026-12-11T03:07:06.093345+00:00",
   "active_setups": [
     {
       "id": "MCD-SELL-1796954700",
@@ -39,13 +39,13 @@
       "entered_utc": "2026-12-11T02:12:48.571501+00:00",
       "expires_utc": "2026-12-11T05:12:48+00:00",
       "created_quote_utc": "2026-12-11T02:12:49+00:00",
-      "last_checked_quote_timestamp": "2026-12-11T03:01:07+00:00",
-      "last_checked_candle_t": 1796957700,
+      "last_checked_quote_timestamp": "2026-12-11T03:07:07+00:00",
+      "last_checked_candle_t": 1796958000,
       "closed_utc": null,
       "exit_price": null,
       "exit_reason": null,
-      "last_mark_price": 3650.15298,
-      "last_mark_epoch": 1796958000
+      "last_mark_price": 3646.72571,
+      "last_mark_epoch": 1796958300
     }
   ],
   "signal_history": [
@@ -1606,13 +1606,13 @@
       "entered_utc": "2026-12-11T02:12:48.571501+00:00",
       "expires_utc": "2026-12-11T05:12:48+00:00",
       "created_quote_utc": "2026-12-11T02:12:49+00:00",
-      "last_checked_quote_timestamp": "2026-12-11T03:01:07+00:00",
-      "last_checked_candle_t": 1796957700,
+      "last_checked_quote_timestamp": "2026-12-11T03:07:07+00:00",
+      "last_checked_candle_t": 1796958000,
       "closed_utc": null,
       "exit_price": null,
       "exit_reason": null,
-      "last_mark_price": 3650.15298,
-      "last_mark_epoch": 1796958000
+      "last_mark_price": 3646.72571,
+      "last_mark_epoch": 1796958300
     }
   ],
   "last_setup_key": "SELL-1793352900",
@@ -1637,19 +1637,19 @@
   "trend_cache": {
     "d1": {
       "trend": "BEARISH",
-      "fetched_epoch": 1796947582
+      "fetched_epoch": 1796958426
     },
     "h4": {
       "trend": "BULLISH",
-      "fetched_epoch": 1796954809
+      "fetched_epoch": 1796958426
     },
     "h1": {
       "trend": "BEARISH",
-      "fetched_epoch": 1796954809
+      "fetched_epoch": 1796958426
     },
     "m30": {
       "trend": "BEARISH",
-      "fetched_epoch": 1796956608
+      "fetched_epoch": 1796958426
     },
     "m15": {
       "trend": "BEARISH",
