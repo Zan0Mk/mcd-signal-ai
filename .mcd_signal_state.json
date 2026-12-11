@@ -1580,15 +1580,7 @@
     }
   ],
   "last_setup_key": "SELL-1793352900",
-  "notify_queue": [
-    {
-      "key": "MCD-SELL-1796954700:EXPIRED",
-      "title": "MCD HASIL - EXPIRED",
-      "message": "MCD HASIL EXPIRED - SELL\nEntry: 3651.38 | Keluar: 3653.78\nKeputusan: -0.15R (EXPIRY)\nID: MCD-SELL-1796954700",
-      "tries": 0,
-      "queued_utc": "2026-12-11T05:13:30.890069+00:00"
-    }
-  ],
+  "notify_queue": [],
   "notified_keys": [
     "MCD-SELL-1796651400:NEW",
     "MCD-SELL-1796651400:SL_HIT",
@@ -1604,7 +1596,8 @@
     "MCD-BUY-1796852400:SL_HIT",
     "MCD-SELL-1796937000:NEW",
     "MCD-SELL-1796937000:TP_HIT",
-    "MCD-SELL-1796954700:NEW"
+    "MCD-SELL-1796954700:NEW",
+    "MCD-SELL-1796954700:EXPIRED"
   ],
   "trend_cache": {
     "d1": {
