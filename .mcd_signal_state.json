@@ -6,8 +6,8 @@
   "last_event_time": null,
   "last_status": "DATA_VALID",
   "last_error": null,
-  "last_candle_t": 1796958600,
-  "last_run_utc": "2026-12-11T03:19:05.567656+00:00",
+  "last_candle_t": 1796959200,
+  "last_run_utc": "2026-12-11T03:25:06.168736+00:00",
   "active_setups": [
     {
       "id": "MCD-SELL-1796954700",
@@ -39,13 +39,13 @@
       "entered_utc": "2026-12-11T02:12:48.571501+00:00",
       "expires_utc": "2026-12-11T05:12:48+00:00",
       "created_quote_utc": "2026-12-11T02:12:49+00:00",
-      "last_checked_quote_timestamp": "2026-12-11T03:19:05+00:00",
-      "last_checked_candle_t": 1796958600,
+      "last_checked_quote_timestamp": "2026-12-11T03:25:06+00:00",
+      "last_checked_candle_t": 1796959200,
       "closed_utc": null,
       "exit_price": null,
       "exit_reason": null,
-      "last_mark_price": 3644.612,
-      "last_mark_epoch": 1796958900
+      "last_mark_price": 3646.58004,
+      "last_mark_epoch": 1796959500
     }
   ],
   "signal_history": [
@@ -1606,13 +1606,13 @@
       "entered_utc": "2026-12-11T02:12:48.571501+00:00",
       "expires_utc": "2026-12-11T05:12:48+00:00",
       "created_quote_utc": "2026-12-11T02:12:49+00:00",
-      "last_checked_quote_timestamp": "2026-12-11T03:19:05+00:00",
-      "last_checked_candle_t": 1796958600,
+      "last_checked_quote_timestamp": "2026-12-11T03:25:06+00:00",
+      "last_checked_candle_t": 1796959200,
       "closed_utc": null,
       "exit_price": null,
       "exit_reason": null,
-      "last_mark_price": 3644.612,
-      "last_mark_epoch": 1796958900
+      "last_mark_price": 3646.58004,
+      "last_mark_epoch": 1796959500
     }
   ],
   "last_setup_key": "SELL-1793352900",
