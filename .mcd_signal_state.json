@@ -6,8 +6,8 @@
   "last_event_time": null,
   "last_status": "DATA_VALID",
   "last_error": null,
-  "last_candle_t": 1797267300,
-  "last_run_utc": "2026-12-14T17:03:50.838504+00:00",
+  "last_candle_t": 1797267600,
+  "last_run_utc": "2026-12-14T17:09:51.236969+00:00",
   "active_setups": [],
   "signal_history": [
     {
@@ -1689,23 +1689,23 @@
   "trend_cache": {
     "d1": {
       "trend": "BEARISH",
-      "fetched_epoch": 1797257346
+      "fetched_epoch": 1797268191
     },
     "h4": {
       "trend": "BEARISH",
-      "fetched_epoch": 1797264576
+      "fetched_epoch": 1797268191
     },
     "h1": {
       "trend": "BEARISH",
-      "fetched_epoch": 1797264576
+      "fetched_epoch": 1797268191
     },
     "m30": {
       "trend": "BEARISH",
-      "fetched_epoch": 1797266391
+      "fetched_epoch": 1797268191
     },
     "m15": {
       "trend": "BEARISH",
-      "fetched_epoch": 1797267110
+      "fetched_epoch": 1797268191
     }
   }
 }
