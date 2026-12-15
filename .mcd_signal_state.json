@@ -6,8 +6,8 @@
   "last_event_time": null,
   "last_status": "DATA_VALID",
   "last_error": null,
-  "last_candle_t": 1797321900,
-  "last_run_utc": "2026-12-15T08:13:54.811450+00:00",
+  "last_candle_t": 1797322200,
+  "last_run_utc": "2026-12-15T08:19:54.968651+00:00",
   "active_setups": [],
   "signal_history": [
     {
