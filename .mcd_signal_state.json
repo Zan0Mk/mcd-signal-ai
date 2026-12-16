@@ -6,48 +6,9 @@
   "last_event_time": null,
   "last_status": "DATA_VALID",
   "last_error": null,
-  "last_candle_t": 1797439200,
-  "last_run_utc": "2026-12-16T16:46:05.062061+00:00",
-  "active_setups": [
-    {
-      "id": "MCD-SELL-1797438900",
-      "key": "SELL-1797438900",
-      "side": "SELL",
-      "status": "ACTIVE",
-      "entry": 3616.904,
-      "zone_low": 3616.074186099948,
-      "zone_high": 3617.733813900052,
-      "sl": 3623.9136190005197,
-      "tp1": 3606.3895714992204,
-      "risk_distance": 7.009619000519706,
-      "strategy": "BREAKOUT",
-      "score": 8,
-      "score_ver": 2,
-      "quality": "STRONG (A)",
-      "atr14": 5.532092667013179,
-      "signal_close": 3615.61548,
-      "spread_at_entry": 0.14,
-      "htf": {
-        "d1": "BEARISH",
-        "h4": "BEARISH",
-        "h1": "BEARISH",
-        "m30": "BEARISH",
-        "m15": "BEARISH"
-      },
-      "created_candle_t": 1797438900,
-      "created_utc": "2026-12-16T16:40:00+00:00",
-      "entered_utc": "2026-12-16T16:40:04.947956+00:00",
-      "expires_utc": "2026-12-16T19:40:04+00:00",
-      "created_quote_utc": "2026-12-16T16:40:05+00:00",
-      "last_checked_quote_timestamp": "2026-12-16T16:46:08+00:00",
-      "last_checked_candle_t": 1797439200,
-      "closed_utc": null,
-      "exit_price": null,
-      "exit_reason": null,
-      "last_mark_price": 3618.99589,
-      "last_mark_epoch": 1797439500
-    }
-  ],
+  "last_candle_t": 1797439500,
+  "last_run_utc": "2026-12-16T16:52:05.102626+00:00",
+  "active_setups": [],
   "signal_history": [
     {
       "id": "SELL-1792577700",
@@ -1953,7 +1914,7 @@
       "id": "MCD-SELL-1797438900",
       "key": "SELL-1797438900",
       "side": "SELL",
-      "status": "ACTIVE",
+      "status": "SL_HIT",
       "entry": 3616.904,
       "zone_low": 3616.074186099948,
       "zone_high": 3617.733813900052,
@@ -1980,16 +1941,27 @@
       "expires_utc": "2026-12-16T19:40:04+00:00",
       "created_quote_utc": "2026-12-16T16:40:05+00:00",
       "last_checked_quote_timestamp": "2026-12-16T16:46:08+00:00",
-      "last_checked_candle_t": 1797439200,
-      "closed_utc": null,
-      "exit_price": null,
-      "exit_reason": null,
-      "last_mark_price": 3618.99589,
-      "last_mark_epoch": 1797439500
+      "last_checked_candle_t": 1797439500,
+      "closed_utc": "2026-12-16T16:50:00+00:00",
+      "exit_price": 3623.9136190005197,
+      "exit_reason": "SL_HIT",
+      "last_mark_price": 3623.87147,
+      "last_mark_epoch": 1797439800,
+      "exit_price_type": "LEVEL",
+      "exit_source": "CANDLE",
+      "r_multiple": -1.0
     }
   ],
   "last_setup_key": "SELL-1793352900",
-  "notify_queue": [],
+  "notify_queue": [
+    {
+      "key": "MCD-SELL-1797438900:SL_HIT",
+      "title": "MCD HASIL - SL_HIT",
+      "message": "MCD HASIL SL_HIT - SELL\nEntry: 3616.90 | Keluar: 3623.91\nKeputusan: -1.00R (CANDLE)\nID: MCD-SELL-1797438900",
+      "tries": 0,
+      "queued_utc": "2026-12-16T16:52:05.813666+00:00"
+    }
+  ],
   "notified_keys": [
     "MCD-SELL-1796651400:NEW",
     "MCD-SELL-1796651400:SL_HIT",
@@ -2044,7 +2016,7 @@
     },
     "m15": {
       "trend": "BEARISH",
-      "fetched_epoch": 1797438844
+      "fetched_epoch": 1797439925
     }
   }
 }
