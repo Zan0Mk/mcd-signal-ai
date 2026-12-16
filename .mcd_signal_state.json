@@ -1943,15 +1943,7 @@
     }
   ],
   "last_setup_key": "SELL-1793352900",
-  "notify_queue": [
-    {
-      "key": "MCD-SELL-1797417900:NEW",
-      "title": "MCD SIGNAL - SELL",
-      "message": "MCD SIGNAL SELL\nSymbol: XAUUSD | M5\nEntry: 3653.99 (harga boleh dilaksana semasa isyarat)\nSL: 3660.32\nTP: 3644.49 (1.5R)\nSkor: 8/10 | Setup: BEARISH ENGULFING\nTamat tempoh jika belum selesai: 180 minit\nManual execution only; no order was sent.",
-      "tries": 0,
-      "queued_utc": "2026-12-16T10:50:28.293508+00:00"
-    }
-  ],
+  "notify_queue": [],
   "notified_keys": [
     "MCD-SELL-1796651400:NEW",
     "MCD-SELL-1796651400:SL_HIT",
@@ -1982,7 +1974,8 @@
     "MCD-SELL-1797401400:NEW",
     "MCD-SELL-1797401400:SL_HIT",
     "MCD-SELL-1797408000:NEW",
-    "MCD-SELL-1797408000:TP_HIT"
+    "MCD-SELL-1797408000:TP_HIT",
+    "MCD-SELL-1797417900:NEW"
   ],
   "trend_cache": {
     "d1": {
