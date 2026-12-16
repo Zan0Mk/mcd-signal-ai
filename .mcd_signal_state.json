@@ -1829,7 +1829,7 @@
       "key": "MCD-SELL-1797384300:NEW",
       "title": "MCD SIGNAL - SELL",
       "message": "MCD SIGNAL SELL\nSymbol: XAUUSD | M5\nEntry: 3686.82 (harga boleh dilaksana semasa isyarat)\nSL: 3692.97\nTP: 3677.58 (1.5R)\nSkor: 10/10 | Setup: BREAKOUT\nTamat tempoh jika belum selesai: 180 minit\nManual execution only; no order was sent.",
-      "tries": 3,
+      "tries": 4,
       "queued_utc": "2026-12-16T01:30:22.629065+00:00",
       "last_error": "HTTP Error 429: Too Many Requests"
     }
