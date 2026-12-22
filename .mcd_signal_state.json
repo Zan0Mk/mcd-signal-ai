@@ -7,8 +7,45 @@
   "last_status": "DATA_VALID",
   "last_error": null,
   "last_candle_t": 1797942900,
-  "last_run_utc": "2026-12-22T12:44:33.406168+00:00",
-  "active_setups": [],
+  "last_run_utc": "2026-12-22T12:44:53.926830+00:00",
+  "active_setups": [
+    {
+      "id": "MCD-SELL-1797942900",
+      "key": "SELL-1797942900",
+      "side": "SELL",
+      "status": "ACTIVE",
+      "entry": 3583.066,
+      "zone_low": 3582.5922500682445,
+      "zone_high": 3583.539749931755,
+      "sl": 3590.0129880000004,
+      "tp1": 3572.645517999999,
+      "risk_distance": 6.9469880000006015,
+      "strategy": "BREAKOUT",
+      "score": 10,
+      "score_ver": 2,
+      "quality": "STRONG (A)",
+      "atr14": 3.158332878369237,
+      "signal_close": 3583.63518,
+      "spread_at_entry": 0.14,
+      "htf": {
+        "d1": "BEARISH",
+        "h4": "BEARISH",
+        "h1": "BEARISH",
+        "m30": "BEARISH",
+        "m15": "BEARISH"
+      },
+      "created_candle_t": 1797942900,
+      "created_utc": "2026-12-22T12:40:00+00:00",
+      "entered_utc": "2026-12-22T12:44:53.926830+00:00",
+      "expires_utc": "2026-12-22T15:44:53+00:00",
+      "created_quote_utc": "2026-12-22T12:44:53+00:00",
+      "last_checked_quote_timestamp": null,
+      "last_checked_candle_t": null,
+      "closed_utc": null,
+      "exit_price": null,
+      "exit_reason": null
+    }
+  ],
   "signal_history": [
     {
       "id": "SELL-1792577700",
@@ -2362,10 +2399,54 @@
       "exit_price_type": "MARK",
       "exit_source": "EXPIRY",
       "r_multiple": 1.302
+    },
+    {
+      "id": "MCD-SELL-1797942900",
+      "key": "SELL-1797942900",
+      "side": "SELL",
+      "status": "ACTIVE",
+      "entry": 3583.066,
+      "zone_low": 3582.5922500682445,
+      "zone_high": 3583.539749931755,
+      "sl": 3590.0129880000004,
+      "tp1": 3572.645517999999,
+      "risk_distance": 6.9469880000006015,
+      "strategy": "BREAKOUT",
+      "score": 10,
+      "score_ver": 2,
+      "quality": "STRONG (A)",
+      "atr14": 3.158332878369237,
+      "signal_close": 3583.63518,
+      "spread_at_entry": 0.14,
+      "htf": {
+        "d1": "BEARISH",
+        "h4": "BEARISH",
+        "h1": "BEARISH",
+        "m30": "BEARISH",
+        "m15": "BEARISH"
+      },
+      "created_candle_t": 1797942900,
+      "created_utc": "2026-12-22T12:40:00+00:00",
+      "entered_utc": "2026-12-22T12:44:53.926830+00:00",
+      "expires_utc": "2026-12-22T15:44:53+00:00",
+      "created_quote_utc": "2026-12-22T12:44:53+00:00",
+      "last_checked_quote_timestamp": null,
+      "last_checked_candle_t": null,
+      "closed_utc": null,
+      "exit_price": null,
+      "exit_reason": null
     }
   ],
   "last_setup_key": "SELL-1793352900",
-  "notify_queue": [],
+  "notify_queue": [
+    {
+      "key": "MCD-SELL-1797942900:NEW",
+      "title": "MCD SIGNAL - SELL",
+      "message": "MCD SIGNAL SELL\nSymbol: XAUUSD | M5\nEntry: 3583.07 (harga boleh dilaksana semasa isyarat)\nSL: 3590.01\nTP: 3572.65 (1.5R)\nSkor: 10/10 | Setup: BREAKOUT\nTamat tempoh jika belum selesai: 180 minit\nManual execution only; no order was sent.",
+      "tries": 0,
+      "queued_utc": "2026-12-22T12:44:55.201715+00:00"
+    }
+  ],
   "notified_keys": [
     "MCD-SELL-1796651400:NEW",
     "MCD-SELL-1796651400:SL_HIT",
