@@ -2407,15 +2407,7 @@
     }
   ],
   "last_setup_key": "SELL-1793352900",
-  "notify_queue": [
-    {
-      "key": "MCD-SELL-1797942900:TP_HIT",
-      "title": "MCD HASIL - TP_HIT",
-      "message": "MCD HASIL TP_HIT - SELL\nEntry: 3583.07 | Keluar: 3572.65\nKeputusan: +1.50R (QUOTE)\nID: MCD-SELL-1797942900",
-      "tries": 0,
-      "queued_utc": "2026-12-22T13:02:54.726422+00:00"
-    }
-  ],
+  "notify_queue": [],
   "notified_keys": [
     "MCD-SELL-1796651400:NEW",
     "MCD-SELL-1796651400:SL_HIT",
@@ -2471,7 +2463,8 @@
     "MCD-SELL-1797926400:SL_HIT",
     "MCD-SELL-1797932100:NEW",
     "MCD-SELL-1797932100:EXPIRED",
-    "MCD-SELL-1797942900:NEW"
+    "MCD-SELL-1797942900:NEW",
+    "MCD-SELL-1797942900:TP_HIT"
   ],
   "trend_cache": {
     "d1": {
