@@ -7,7 +7,7 @@
   "last_status": "DATA_VALID",
   "last_error": null,
   "last_candle_t": 1798102800,
-  "last_run_utc": "2026-12-24T09:05:28.440390+00:00",
+  "last_run_utc": "2026-12-24T09:05:48.370920+00:00",
   "active_setups": [
     {
       "id": "MCD-BUY-1798102800",
@@ -39,7 +39,7 @@
       "entered_utc": "2026-12-24T09:05:28.440390+00:00",
       "expires_utc": "2026-12-24T12:05:28+00:00",
       "created_quote_utc": "2026-12-24T09:05:28+00:00",
-      "last_checked_quote_timestamp": null,
+      "last_checked_quote_timestamp": "2026-12-24T09:05:48+00:00",
       "last_checked_candle_t": null,
       "closed_utc": null,
       "exit_price": null,
@@ -2596,7 +2596,7 @@
       "entered_utc": "2026-12-24T09:05:28.440390+00:00",
       "expires_utc": "2026-12-24T12:05:28+00:00",
       "created_quote_utc": "2026-12-24T09:05:28+00:00",
-      "last_checked_quote_timestamp": null,
+      "last_checked_quote_timestamp": "2026-12-24T09:05:48+00:00",
       "last_checked_candle_t": null,
       "closed_utc": null,
       "exit_price": null,
