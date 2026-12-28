@@ -5,9 +5,9 @@
   "last_event": null,
   "last_event_time": null,
   "last_status": "DATA_ERROR",
-  "last_error": "<urlopen error [Errno 104] Connection reset by peer>",
+  "last_error": "<urlopen error timed out>",
   "last_candle_t": 1798473600,
-  "last_run_utc": "2026-12-28T16:15:39.039933+00:00",
+  "last_run_utc": "2026-12-28T16:15:59.427412+00:00",
   "active_setups": [],
   "signal_history": [
     {
