@@ -5,9 +5,9 @@
   "last_event": null,
   "last_event_time": null,
   "last_status": "DATA_ERROR",
-  "last_error": "Candle M5 lapuk: -1s",
+  "last_error": "<urlopen error [Errno 104] Connection reset by peer>",
   "last_candle_t": 1798476900,
-  "last_run_utc": "2026-12-28T17:09:59.271668+00:00",
+  "last_run_utc": "2026-12-28T17:10:18.070013+00:00",
   "active_setups": [
     {
       "id": "MCD-SELL-1798475100",
