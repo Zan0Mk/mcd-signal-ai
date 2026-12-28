@@ -4,10 +4,10 @@
   "last_checked_candle_t": null,
   "last_event": null,
   "last_event_time": null,
-  "last_status": "DATA_ERROR",
-  "last_error": "Candle M5 lapuk: -2s",
-  "last_candle_t": 1798475100,
-  "last_run_utc": "2026-12-28T16:39:58.481937+00:00",
+  "last_status": "DATA_VALID",
+  "last_error": null,
+  "last_candle_t": 1798476000,
+  "last_run_utc": "2026-12-28T16:45:58.633163+00:00",
   "active_setups": [
     {
       "id": "MCD-SELL-1798475100",
@@ -39,13 +39,13 @@
       "entered_utc": "2026-12-28T16:33:58.533686+00:00",
       "expires_utc": "2026-12-28T19:33:58+00:00",
       "created_quote_utc": "2026-12-28T16:34:00+00:00",
-      "last_checked_quote_timestamp": "2026-12-28T16:40:00+00:00",
-      "last_checked_candle_t": 1798475700,
+      "last_checked_quote_timestamp": "2026-12-28T16:46:01+00:00",
+      "last_checked_candle_t": 1798476000,
       "closed_utc": null,
       "exit_price": null,
       "exit_reason": null,
-      "last_mark_price": 3585.48209,
-      "last_mark_epoch": 1798476000
+      "last_mark_price": 3585.55778,
+      "last_mark_epoch": 1798476300
     }
   ],
   "signal_history": [
@@ -2805,13 +2805,13 @@
       "entered_utc": "2026-12-28T16:33:58.533686+00:00",
       "expires_utc": "2026-12-28T19:33:58+00:00",
       "created_quote_utc": "2026-12-28T16:34:00+00:00",
-      "last_checked_quote_timestamp": "2026-12-28T16:40:00+00:00",
-      "last_checked_candle_t": 1798475700,
+      "last_checked_quote_timestamp": "2026-12-28T16:46:01+00:00",
+      "last_checked_candle_t": 1798476000,
       "closed_utc": null,
       "exit_price": null,
       "exit_reason": null,
-      "last_mark_price": 3585.48209,
-      "last_mark_epoch": 1798476000
+      "last_mark_price": 3585.55778,
+      "last_mark_epoch": 1798476300
     }
   ],
   "last_setup_key": "SELL-1793352900",
@@ -2906,11 +2906,11 @@
     },
     "m30": {
       "trend": "BEARISH",
-      "fetched_epoch": 1798474178
+      "fetched_epoch": 1798476358
     },
     "m15": {
       "trend": "BEARISH",
-      "fetched_epoch": 1798474918
+      "fetched_epoch": 1798476358
     }
   }
 }
