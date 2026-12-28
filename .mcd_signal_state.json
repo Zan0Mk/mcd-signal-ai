@@ -6,8 +6,8 @@
   "last_event_time": null,
   "last_status": "DATA_VALID",
   "last_error": null,
-  "last_candle_t": 1798436700,
-  "last_run_utc": "2026-12-28T05:54:11.024971+00:00",
+  "last_candle_t": 1798437300,
+  "last_run_utc": "2026-12-28T06:00:11.323329+00:00",
   "active_setups": [],
   "signal_history": [
     {
@@ -2658,7 +2658,7 @@
     },
     "m15": {
       "trend": "BEARISH",
-      "fetched_epoch": 1798436530
+      "fetched_epoch": 1798437611
     }
   }
 }
