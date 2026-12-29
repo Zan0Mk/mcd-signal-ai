@@ -4,10 +4,10 @@
   "last_checked_candle_t": null,
   "last_event": null,
   "last_event_time": null,
-  "last_status": "DATA_ERROR",
-  "last_error": "HTTP Error 404: Not Found",
-  "last_candle_t": 1798581300,
-  "last_run_utc": "2026-12-29T22:07:37.133297+00:00",
+  "last_status": "DATA_VALID",
+  "last_error": null,
+  "last_candle_t": 1798584900,
+  "last_run_utc": "2026-12-29T23:01:54.247661+00:00",
   "active_setups": [],
   "signal_history": [
     {
@@ -2906,19 +2906,19 @@
     },
     "h4": {
       "trend": "BEARISH",
-      "fetched_epoch": 1798579176
+      "fetched_epoch": 1798585314
     },
     "h1": {
       "trend": "BEARISH",
-      "fetched_epoch": 1798579176
+      "fetched_epoch": 1798585314
     },
     "m30": {
       "trend": "BEARISH",
-      "fetched_epoch": 1798580976
+      "fetched_epoch": 1798585314
     },
     "m15": {
       "trend": "BEARISH",
-      "fetched_epoch": 1798581697
+      "fetched_epoch": 1798585314
     }
   }
 }
