@@ -4,10 +4,10 @@
   "last_checked_candle_t": null,
   "last_event": null,
   "last_event_time": null,
-  "last_status": "DATA_ERROR",
-  "last_error": "<urlopen error [Errno 104] Connection reset by peer>",
-  "last_candle_t": 1798644000,
-  "last_run_utc": "2026-12-30T15:31:03.719892+00:00",
+  "last_status": "DATA_VALID",
+  "last_error": null,
+  "last_candle_t": 1798644600,
+  "last_run_utc": "2026-12-30T15:37:03.346507+00:00",
   "active_setups": [],
   "signal_history": [
     {
@@ -3000,11 +3000,11 @@
     },
     "m30": {
       "trend": "BEARISH",
-      "fetched_epoch": 1798643205
+      "fetched_epoch": 1798645023
     },
     "m15": {
       "trend": "BEARISH",
-      "fetched_epoch": 1798643925
+      "fetched_epoch": 1798645023
     }
   }
 }
