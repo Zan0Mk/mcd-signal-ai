@@ -3016,15 +3016,7 @@
     }
   ],
   "last_setup_key": "SELL-1793352900",
-  "notify_queue": [
-    {
-      "key": "MCD-SELL-1798661100:NEW",
-      "title": "MCD SIGNAL - SELL",
-      "message": "MCD SIGNAL SELL\nSymbol: XAUUSD | M5\nEntry: 3518.42 (harga boleh dilaksana semasa isyarat)\nSL: 3524.39\nTP: 3509.48 (1.5R)\nSkor: 9/10 | Setup: BREAKOUT\nTamat tempoh jika belum selesai: 180 minit\nManual execution only; no order was sent.",
-      "tries": 0,
-      "queued_utc": "2026-12-30T20:14:51.679386+00:00"
-    }
-  ],
+  "notify_queue": [],
   "notified_keys": [
     "MCD-SELL-1796651400:NEW",
     "MCD-SELL-1796651400:SL_HIT",
@@ -3107,7 +3099,8 @@
     "MCD-SELL-1798627500:NEW",
     "MCD-SELL-1798627500:TP_HIT",
     "MCD-SELL-1798645800:NEW",
-    "MCD-SELL-1798645800:TP_HIT"
+    "MCD-SELL-1798645800:TP_HIT",
+    "MCD-SELL-1798661100:NEW"
   ],
   "trend_cache": {
     "d1": {
